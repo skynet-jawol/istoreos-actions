@@ -520,21 +520,30 @@ echo "
 # 25.12 是内核 6.12，下面这些 out-of-tree 驱动都还是 6.6 时代代码，编译必挂：
 #   qmi_wwan_q 用了 6.8 起移除的 strlcpy、6.9 起移除的 ndo_do_ioctl
 #   pcie_mhi / sprd_pcie 依赖旧 MHI 接口
-# 因此默认改用树内 QMI 驱动：拨号、短信、AT 都正常，只少了 vendor 的多 PDN/QMAP 特性
+# 默认用树内 QMI 驱动（6.12 的 qmi_wwan 已原生支持美格 SRM825L 0x2dee/0x4d22）
 CONFIG_PACKAGE_kmod-usb-net-qmi-wwan=y
+# 美格（MeiG）模组：厂商 QMI 驱动，静态检查过 6.12 API（没有 strlcpy/ndo_do_ioctl/netif_rx_ni）
+# 覆盖 SRM815/825(0x2dee/0x4d22)、SLM750/730(0x05c6/0xf601) 以及表中其它美格 PID；
+# 树内 qmi_wwan 对 0x2dee 只认 4d22，其它型号（如 4d38/4d45/f601）就靠这个驱动
+CONFIG_PACKAGE_kmod-qmi_wwan_m=y
 # --- 以下等上游适配 6.12 后再逐个打开 ---
 # CONFIG_PACKAGE_kmod-qmi_wwan_q=y
 # CONFIG_PACKAGE_kmod-qmi_wwan_f=y
-# CONFIG_PACKAGE_kmod-qmi_wwan_m=y
 # CONFIG_PACKAGE_kmod-gobinet=y
 # CONFIG_PACKAGE_kmod-sprd_pcie=y
 # CONFIG_PACKAGE_kmod-pcie_mhi=y
 # CONFIG_PACKAGE_kmod-pcie_mhi_fb=y
 
 # ---------------- 拨号工具 ----------------
+# quectel-cm 是 luci-app-modem 唯一真正会执行的拨号器（init 脚本里硬编码 quectel-CM），
+# 也兼容美格等标准 QMI 模组，所以必须保留
 CONFIG_PACKAGE_quectel-cm=y
-# CONFIG_PACKAGE_fibocom-dial=y
+# 美格 meig-cm：面板里有选项、源码也能编过，但上游 init 脚本没有 meig-cm 的分支
+# （qmi() 里只有 quectel-CM / mmcli / 空 / 其它→quectel_cm），选了也仍然跑 quectel-CM，
+# 属于上游 bug；先不编进镜像，等上游修好再打开
 # CONFIG_PACKAGE_meig-cm=y
+# fibocom-dial 在 GCC 14 下编不过（缺 3 个函数 + return 类型不匹配），默认关闭
+# CONFIG_PACKAGE_fibocom-dial=y
 
 # ---------------- LuCI 界面 ----------------
 # Modem 管理（拨号+AT+信息，推荐）

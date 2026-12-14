@@ -52,6 +52,21 @@
 
 
 
+## 美格（MeiG）模组
+
+默认装两套 QMI 驱动，覆盖美格常见型号：
+
+| 驱动 | 覆盖 | 说明 |
+|---|---|---|
+| `kmod-usb-net-qmi-wwan`（树内） | `0x2dee/0x4d22`（SRM815 / SRM825L） | 6.12 内核原生支持，零风险 |
+| `kmod-qmi_wwan_m`（美格厂商） | `0x2dee/0x4d22` + `0x05c6/0xf601`（SLM750 / SLM730） | 额外覆盖老型号，另有厂商私有处理 |
+
+- **拨号**：面板里用 `quectel-CM`（`luci-app-modem` 的 init 脚本硬编码这个二进制），填 APN 即可；它对标准 QMI 模组通用
+- **`meig-cm` 选项暂不可用**：面板 `dial_config.lua` 会列出它，但 init 脚本的 `qmi()` 只有 `quectel-CM` / `mmcli` / 空分支，
+  选 `meig-cm` 仍然执行 `quectel-CM`（上游 bug），所以默认没编进镜像
+- **ECM/RNDIS 模式**（展锐平台的 `4d50~4d59`、海思 `4d20`）：不需要拨号器，
+  `kmod-usb-net-cdc-ether` / `kmod-usb-net-rndis` 会随 `luci-app-modem` 依赖自动装上
+
 ## 已知限制（25.12 线）
 
 1. **5G 厂商驱动在 6.12 上编不过**：`qmi_wwan_q` 用了内核 6.8 才移除的 `strlcpy`、6.9 移除的 `ndo_do_ioctl`，
