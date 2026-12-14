@@ -1,0 +1,30 @@
+name: probe-compile
+on:
+  workflow_dispatch:
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    steps:
+    - name: 拉取 5G 仓库
+      run: git clone --depth=1 https://github.com/Siriling/5G-Modem-Support /tmp/m5g
+
+    - name: 用宿主编译器的严格模式试编（只看源码级错误）
+      run: |
+        set +e
+        gcc --version | head -1
+        FLAGS="-fsyntax-only -Wall -D_GNU_SOURCE -Werror=implicit-function-declaration -Werror=int-conversion"
+        if echo 'int main(void){return 0;}' | gcc -Werror=return-mismatch -x c - -o /dev/null 2>/dev/null; then
+          FLAGS="$FLAGS -Werror=return-mismatch"
+          echo "支持 -Wreturn-mismatch（GCC14+）"
+        fi
+        for p in meig-cm quectel_cm_5G fibocom-dial; do
+          echo "================ $p ================"
+          cd /tmp/m5g/$p/src || continue
+          SRC=$(ls *.c 2>/dev/null | tr '\n' ' ')
+          echo "源文件: $SRC"
+          gcc $FLAGS $SRC > /tmp/out.txt 2>&1
+          rc=$?
+          echo "退出码: $rc"
+          grep -E "error:" /tmp/out.txt | head -12
+          cd /tmp/m5g
+        done
