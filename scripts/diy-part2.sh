@@ -23,6 +23,13 @@ if grep -q '^CONFIG_ALL_KMODS=y' .config 2>/dev/null; then
 fi
 grep -q '^# CONFIG_ALL_KMODS is not set' .config 2>/dev/null || echo '# CONFIG_ALL_KMODS is not set' >> .config
 
+# Intel 核显 SR-IOV：i915-sriov-dkms 在 25.12 上静默失败（外部构建整颗 i915 驱动），
+# 这是给虚拟机做核显直通用的，5G 路由用不到，先关掉；上游修好后删掉这三行即可
+for sym in kmod-drm-i915-coex kmod-drm-xe-sriov kmod-intel-sriov-compat; do
+    sed -i "s/^CONFIG_PACKAGE_${sym}=y/# CONFIG_PACKAGE_${sym} is not set/" .config
+done
+echo "[config] 已关闭 Intel 核显 SR-IOV 相关包（25.12 上编不过）"
+
 # 修改openwrt登陆地址,把下面的 192.168.10.1 修改成你想要的就可以了
 # sed -i 's/192.168.1.1/192.168.10.1/g' package/base-files/files/bin/config_generate
 
@@ -130,9 +137,14 @@ kiddin9_cp() {
     fi
 }
 
+# 5G 仓库固定到具体提交：下面的 6.12 补丁依赖这里的源码上下文，
+# 用可变的 main 会导致补丁某天打不上
+MODEM_SUPPORT_COMMIT=b1d9a12ac4c209b82fb9db533b067c3fec95a9a6
 mkdir Modem-Support
 pushd Modem-Support
-git clone --depth=1 https://github.com/Siriling/5G-Modem-Support .
+git clone https://github.com/Siriling/5G-Modem-Support .
+git checkout -q "$MODEM_SUPPORT_COMMIT" || {
+    echo "[5G] 无法切换到 $MODEM_SUPPORT_COMMIT"; exit 1; }
 popd
 
 mkdir MyConfig
@@ -317,6 +329,16 @@ if [ -f quectel_cm_5G/Makefile ]; then
     sed -i '/^PKG_MIRROR_HASH/d' quectel_cm_5G/Makefile
     echo "[5G] 已移除 quectel-cm 的 PKG_MIRROR_HASH"
 fi
+
+# 3) 美格 qmi_wwan_m 驱动适配内核 6.12（补丁见 patches/meig-qmi-wwan-6.12.patch）
+#    修的是：缺原型 -Wmissing-prototypes、usb_cdc_wdm_register 新增 wwan_port_type 参数、
+#    注释里嵌套 /*、dev_addr 自 6.8 起只读（改用 dev_addr_mod）
+if ! patch -p1 -d meig_QMI_WWAN --forward \
+        < "$GITHUB_WORKSPACE/patches/meig-qmi-wwan-6.12.patch"; then
+    echo "[5G] qmi_wwan_m 的 6.12 补丁打不上（上游源码变了？），终止构建以免编出坏驱动"
+    exit 1
+fi
+echo "[5G] 已给 qmi_wwan_m 打上 6.12 适配补丁"
 
 # 本地覆盖层（必须在原包拷贝之后执行，否则会被覆盖回去）
 if [ -d ../../MyConfig/configs/istoreos/general/applications/luci-app-sms-tool ]; then

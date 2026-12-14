@@ -65,6 +65,9 @@
 > 镜像里通过 `modprobe.d` 屏蔽树内 `qmi_wwan` 的自动加载，改由 `qmi_wwan_m` 接管；
 > 切回树内驱动的方法写在那个配置文件里。
 
+- **驱动补丁**：厂商驱动是 6.6 时代代码，仓库里带了一份 6.12 适配补丁
+  （`patches/meig-qmi-wwan-6.12.patch`：补原型、`usb_cdc_wdm_register` 新参数、`dev_addr` 只读、注释嵌套），
+  构建时自动打上，打不上会直接终止构建
 - **拨号**：面板里用 `quectel-CM`（`luci-app-modem` 的 init 脚本硬编码这个二进制），填 APN 即可；它对标准 QMI 模组通用
 - **`meig-cm` 选项暂不可用**：面板 `dial_config.lua` 会列出它，但 init 脚本的 `qmi()` 只有 `quectel-CM` / `mmcli` / 空分支，
   选 `meig-cm` 仍然执行 `quectel-CM`（上游 bug），所以默认没编进镜像
@@ -78,7 +81,10 @@
    `kmod-usb-net-qmi-wwan`：拨号、短信、AT 正常，仅少了厂商的多 PDN/QMAP 特性。等上游适配 6.12 可逐个打开。
 2. **`CONFIG_ALL_KMODS` 已关闭**：否则上面那些驱动会被强制编译并拖垮构建。镜像只带 `.config` 选中的模块，
    其余 kmod 走 iStoreOS 官方源按需安装。
-3. **kiddin9/kwrt-packages 已被 DMCA 下架**（HTTP 451，2026-04）：`luci-app-onliner` / `ramfree` / `netdata` /
+3. **Intel 核显 SR-IOV 已关闭**：`i915-sriov-dkms`（外部构建整颗 i915 驱动）在 25.12 上静默失败，
+   且它是给虚拟机核显直通用的，5G 路由用不到；`diy-part2.sh` 里关掉了 `kmod-drm-i915-coex` /
+   `kmod-drm-xe-sriov` / `kmod-intel-sriov-compat`，上游修好后删掉那三行即可
+4. **kiddin9/kwrt-packages 已被 DMCA 下架**（HTTP 451，2026-04）：`luci-app-onliner` / `ramfree` / `netdata` /
    `rtbwmon` / `guest-wifi` 因此无法带上（`.config` 里已注释说明）；`luci-app-adguardhome` 可改用 luci 官方源。
 
 ## 默认配置
