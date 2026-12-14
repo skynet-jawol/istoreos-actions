@@ -520,11 +520,16 @@ echo "
 # 25.12 是内核 6.12，下面这些 out-of-tree 驱动都还是 6.6 时代代码，编译必挂：
 #   qmi_wwan_q 用了 6.8 起移除的 strlcpy、6.9 起移除的 ndo_do_ioctl
 #   pcie_mhi / sprd_pcie 依赖旧 MHI 接口
-# 默认用树内 QMI 驱动（6.12 的 qmi_wwan 已原生支持美格 SRM825L 0x2dee/0x4d22）
+# 美格（MeiG）SRM815 专供：只装厂商 QMI 驱动 qmi_wwan_m
+# 为什么不用树内 kmod-usb-net-qmi-wwan：
+#   厂商驱动里有 SRM815 必需的 workaround（qmi_wwan_m.c:384）
+#     · 强制 RawIP（IFF_NOARP）
+#     · 发 CDC SET_CONTROL_LINE_STATE(0x22) 拉 DTR，否则数据通道不激活
+#     · 按「5 个接口时 interface 5 是 NDIS 口」判断数据口（qmi_wwan_m.c:948）
+#   两套驱动都认 0x2dee/0x4d22，同时装会抢绑定，谁先加载谁赢。
+#   所以两套都装（树内留作后备），再用 files/etc/modprobe.d/meig-qmi.conf 屏蔽树内驱动的自动加载，
+#   让厂商驱动稳定接管；要切回去看那个文件里的说明
 CONFIG_PACKAGE_kmod-usb-net-qmi-wwan=y
-# 美格（MeiG）模组：厂商 QMI 驱动，静态检查过 6.12 API（没有 strlcpy/ndo_do_ioctl/netif_rx_ni）
-# 覆盖 SRM815/825(0x2dee/0x4d22)、SLM750/730(0x05c6/0xf601) 以及表中其它美格 PID；
-# 树内 qmi_wwan 对 0x2dee 只认 4d22，其它型号（如 4d38/4d45/f601）就靠这个驱动
 CONFIG_PACKAGE_kmod-qmi_wwan_m=y
 # --- 以下等上游适配 6.12 后再逐个打开 ---
 # CONFIG_PACKAGE_kmod-qmi_wwan_q=y

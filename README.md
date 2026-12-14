@@ -58,8 +58,12 @@
 
 | 驱动 | 覆盖 | 说明 |
 |---|---|---|
-| `kmod-usb-net-qmi-wwan`（树内） | `0x2dee/0x4d22`（SRM815 / SRM825L） | 6.12 内核原生支持，零风险 |
-| `kmod-qmi_wwan_m`（美格厂商） | `0x2dee/0x4d22` + `0x05c6/0xf601`（SLM750 / SLM730） | 额外覆盖老型号，另有厂商私有处理 |
+| `kmod-qmi_wwan_m`（美格厂商，**实际生效**） | `0x2dee/0x4d22`（SRM815 / SRM825L）+ `0x05c6/0xf601`（SLM750 / SLM730） | 含 SRM815 必需的 workaround：强制 RawIP、CDC DTR 激活数据口、NDIS 口识别 |
+| `kmod-usb-net-qmi-wwan`（树内，装但被屏蔽） | `0x2dee/0x4d22` | 留作后备，用 `files/etc/modprobe.d/meig-qmi.conf` 屏蔽自动加载 |
+
+> 两套驱动都匹配 `0x2dee/0x4d22`，同时加载会抢绑定（谁先谁赢）。为避免树内驱动先绑而丢掉厂商 workaround，
+> 镜像里通过 `modprobe.d` 屏蔽树内 `qmi_wwan` 的自动加载，改由 `qmi_wwan_m` 接管；
+> 切回树内驱动的方法写在那个配置文件里。
 
 - **拨号**：面板里用 `quectel-CM`（`luci-app-modem` 的 init 脚本硬编码这个二进制），填 APN 即可；它对标准 QMI 模组通用
 - **`meig-cm` 选项暂不可用**：面板 `dial_config.lua` 会列出它，但 init 脚本的 `qmi()` 只有 `quectel-CM` / `mmcli` / 空分支，
