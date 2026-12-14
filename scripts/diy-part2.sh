@@ -83,18 +83,18 @@ sed -i 's/CONFIG_PACKAGE_luci-i18n-ddnsto-zh-cn=y/CONFIG_PACKAGE_luci-i18n-ddnst
 sed -i 's/CONFIG_PACKAGE_luci-theme-bootstrap=y/CONFIG_PACKAGE_luci-theme-bootstrap=n/' .config
 
 # 解决rust编译错误（`llvm.download-ci-llvm` cannot be set to `true` on CI. Use `if-unchanged` instead.）
-echo "------------"
-find -name rust
-ls feeds/packages/lang/rust
-echo "------------"
-ls package/feeds/packages/rust
-echo "------------"
-cat feeds/packages/lang/rust/Makefile
-echo "------------"
-sed -i 's/--set=llvm.download-ci-llvm=true/--set=llvm.download-ci-llvm=if-unchanged/' feeds/packages/lang/rust/Makefile
-echo "------------"
-cat feeds/packages/lang/rust/Makefile
-echo "------------"
+# 新版 rust 包已不再需要这个补丁，路径或写法不存在时自动跳过（原写法会往日志里灌两份 Makefile）
+RUST_MK=feeds/packages/lang/rust/Makefile
+if [ -f "$RUST_MK" ]; then
+    if grep -q -- '--set=llvm.download-ci-llvm=true' "$RUST_MK"; then
+        sed -i 's/--set=llvm.download-ci-llvm=true/--set=llvm.download-ci-llvm=if-unchanged/' "$RUST_MK"
+        echo "[rust] 已修复 llvm.download-ci-llvm"
+    else
+        echo "[rust] 参数写法已变化，跳过"
+    fi
+else
+    echo "[rust] 未找到 $RUST_MK，跳过"
+fi
 
 # 添加第三方应用
 mkdir kiddin9
@@ -192,8 +192,8 @@ cp -rf ../../kiddin9/luci-app-rtbwmon/* luci-app-rtbwmon
 # svn export https://github.com/jerrykuku/lua-maxminddb/trunk lua-maxminddb
 # svn export https://github.com/jerrykuku/luci-app-vssr/trunk luci-app-vssr
 # OpenClash：上游只在 22.03 线预置（kiddin9 源 + MyConfig 覆盖层）。
-# 本仓库已裁剪为只编译 24.10，这里显式停用，避免 .config 里挂一个永远不存在的包名。
-# 若要给 24.10 上 OpenClash，需先确认 kidin9 源里该包能通过 24.10 编译，再放开下面两段。
+# 本仓库已裁剪为只编译 25.12，这里显式停用，避免 .config 里挂一个永远不存在的包名。
+# 若要给 25.12 上 OpenClash，需先确认 kidin9 源里该包能通过 25.12 编译，再放开下面两段。
 # if [ "$1" = "istoreos-22.03" ]; then
 #     mkdir luci-app-openclash
 #     cp -rf ../../kiddin9/luci-app-openclash/* luci-app-openclash
@@ -388,7 +388,7 @@ echo "
 # CONFIG_PACKAGE_luci-app-vssr_INCLUDE_ShadowsocksR_Server=y
 
 #Openclash
-# 仅在预置了 luci-app-openclash 包目录时才有效（见本文件前面的说明），24.10 线默认不带
+# 仅在预置了 luci-app-openclash 包目录时才有效（见本文件前面的说明），25.12 线默认不带
 # CONFIG_PACKAGE_luci-app-openclash=y
 " >> .config
 

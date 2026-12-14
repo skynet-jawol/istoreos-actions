@@ -4,7 +4,7 @@
 
 [![iStore使用文档](https://img.shields.io/badge/使用文档-iStore%20OS-brightgreen?style=flat-square)](https://doc.linkease.com/zh/guide/istoreos) [![最新固件下载](https://img.shields.io/github/v/release/Siriling/istoreos-actions?style=flat-square&label=最新固件下载)](../../releases)
 
-![支持设备](https://img.shields.io/badge/支持设备:-blueviolet.svg?style=flat-square) ![X86-64](https://img.shields.io/badge/X86--64-blue.svg?style=flat-square) ![iStoreOS 24.10](https://img.shields.io/badge/iStoreOS-24.10-blue.svg?style=flat-square) ![5G 模组](https://img.shields.io/badge/5G%20模组-Quectel%20%2F%20Fibocom%20%2F%20Meig-blue.svg?style=flat-square)
+![支持设备](https://img.shields.io/badge/支持设备:-blueviolet.svg?style=flat-square) ![X86-64](https://img.shields.io/badge/X86--64-blue.svg?style=flat-square) ![iStoreOS 25.12](https://img.shields.io/badge/iStoreOS-25.12-blue.svg?style=flat-square) ![5G 模组](https://img.shields.io/badge/5G%20模组-Quectel%20%2F%20Fibocom%20%2F%20Meig-blue.svg?style=flat-square)
 
 # 目录
 
@@ -24,7 +24,8 @@
 
 该项目从[draco-china/istoreos-actions](https://github.com/draco-china/istoreos-actions)进行定制，添加5G模块官方支持和一些常用插件
 
-> **本仓库已裁剪为只编译 `x86-64`（iStoreOS 24.10）**：`rk33xx` / `rk35xx` 等 ARM 架构的编译目标、对应 `.config`、相关 workflow 与 rockchip 设备资料均已移除，`Sync Files` 任务也只同步 x86 的配置。
+> **本仓库已裁剪为只编译 `x86-64`（iStoreOS 25.12）**：`rk33xx` / `rk35xx` 等 ARM 架构的编译目标、对应 `.config`、相关 workflow 与 rockchip 设备资料均已移除。
+> 配置（`x86-25.12/.config`、`feeds.conf`）随仓库版本管理：iStoreOS 25.12 尚未在 `fw0.koolcenter.com` 发布 `config.buildinfo`，因此原来的 `Sync Files` 自动同步任务已删除，避免每天 404 失败；官方发布后可按旧写法加回。
 > 5G 模组支持来自 [Siriling/5G-Modem-Support](https://github.com/Siriling/5G-Modem-Support)，已**全量收录**（Quectel / Fibocom / Meig 的驱动、拨号工具、LuCI 面板、短信与 AT 工具），默认只在 `.config` 里启用 Quectel QMI 主流方案，其余包在源码里待选。
 
 # 二、源代码地址

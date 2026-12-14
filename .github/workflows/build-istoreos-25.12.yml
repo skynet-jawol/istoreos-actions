@@ -1,4 +1,4 @@
-name: Build iStore OS 24.10
+name: Build iStore OS 25.12
 
 on:
   repository_dispatch:
@@ -44,11 +44,11 @@ jobs:
     strategy:
       matrix:
         REPO_BRANCH:
-          - istoreos-24.10
+          - istoreos-25.12
         # 本仓库只编译 x86-64。要恢复其它架构，需同时补回对应的 <架构>/ 目录
-        # （.config + feeds.conf）以及 sync-files.yml 里的下载任务。
+        # （.config + feeds.conf）。配置随仓库版本管理，不再有自动同步任务。
         ARCHITECTURE:
-          - x86-24.10
+          - x86-25.12
         os:
           # - ubuntu-22.04
           - ubuntu-24.04
