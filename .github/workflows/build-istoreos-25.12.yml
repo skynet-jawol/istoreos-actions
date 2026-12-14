@@ -163,7 +163,19 @@ jobs:
       if: github.event.inputs.enable_wifi == 'true'
       run: |
         cd openwrt
-        sed -i 's/disabled=1/disabled=0/g' package/kernel/mac80211/files/lib/wifi/mac80211.sh
+        # 25.12 起无线配置生成器换成 ucode 版；旧路径
+        # package/kernel/mac80211/files/lib/wifi/mac80211.sh 在 25.12 已不存在
+        WIFI_UC=package/network/config/wifi-scripts/files/lib/wifi/mac80211.uc
+        if [ -f "$WIFI_UC" ]; then
+            sed -i "s/disabled='\${defaults ? 0 : 1}'/disabled='0'/" "$WIFI_UC"
+            echo "已默认启用 WiFi（ucode 生成器：$WIFI_UC）"
+        elif [ -f package/kernel/mac80211/files/lib/wifi/mac80211.sh ]; then
+            sed -i 's/disabled=1/disabled=0/g' package/kernel/mac80211/files/lib/wifi/mac80211.sh
+            echo "已默认启用 WiFi（旧 shell 生成器）"
+        else
+            echo "未找到无线配置生成器，无法启用 WiFi"
+            exit 1
+        fi
 
     - name: SSH 连接到 Actions
       uses: P3TERX/ssh2actions@v1.0.0

@@ -52,6 +52,21 @@
 
 
 
+## 无线网卡（MT7925）
+
+镜像已内置 MT7925 全套支持，插上即可识别：
+
+- 驱动：`kmod-mt7925e`（PCIe）/ `kmod-mt7925u`（USB）+ `kmod-mt7925-common` + `kmod-mt7925-firmware`
+- 用户态：`hostapd-openssl`（AP）、`wpa-supplicant-openssl`（STA）、`wifi-scripts`、`iw`、`iwinfo`
+- 已开启 802.11be（WiFi 7）编译开关
+
+> **默认无线接口是停用的**：25.12 的 `wifi-scripts`（ucode 版）在 x86 上没有板级默认 SSID，
+> 生成的 `wifi-iface` 带 `disabled=1`。刷机后进 LuCI「网络 → 无线」，编辑并启用、设好 SSID/密码即可。
+>
+> 也可以手动运行 workflow 时把「启用WiFi」选成 true：会改写
+> `package/network/config/wifi-scripts/files/lib/wifi/mac80211.uc` 让默认接口直接启用
+> （旧版改的是 `package/kernel/mac80211/.../mac80211.sh`，25.12 已无此文件，步骤已修正）。
+
 ## 25.12 打包格式变更（apk）
 
 25.12 起 OpenWrt 用 **apk** 打包，包版本必须形如 `1.0-r4`。第三方 feed 里有些包写成
