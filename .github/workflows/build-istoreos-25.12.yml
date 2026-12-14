@@ -22,7 +22,8 @@ on:
         required: false
         default: 'false'
   schedule:
-   - cron: 0 16 * * *
+   # 每周日 00:00（北京时间）= 周六 16:00 UTC（GitHub cron 用 UTC）
+   - cron: 0 16 * * 6
 
 env:
   REPO_URL: https://github.com/istoreos/istoreos
