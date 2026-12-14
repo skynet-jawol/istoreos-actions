@@ -127,6 +127,27 @@ if ! git clone --depth=1 https://github.com/kiddin9/kwrt-packages . 2>/dev/null;
 fi
 popd
 
+# ============================================================
+# 25.12 改用 apk 打包后，版本号必须形如 1.0-r4；
+# 而第三方 feed 里有几个包写成 PKG_VERSION:=1.0-4 + PKG_RELEASE:=（空），
+# apk mkpkg 会直接报 "package version is invalid"（本轮就是 luci-app-fileassistant 挂在这）。
+# 这里扫一遍所有 feeds，只把「纯数字.数字-数字」且 PKG_RELEASE 为空的归一化成 base + release。
+# 带字母后缀的版本（如 2.0-beta、1.0-rc1）不受影响。
+# ============================================================
+apk_ver_fixed=0
+for mk in $(find feeds -name Makefile 2>/dev/null); do
+    ver=$(sed -n 's/^PKG_VERSION:=\([0-9][0-9.]*-[0-9][0-9]*\)[[:space:]]*$/\1/p' "$mk" 2>/dev/null | head -1)
+    [ -n "$ver" ] || continue
+    grep -qE '^PKG_RELEASE:=?[[:space:]]*$' "$mk" || continue
+    base=${ver%-*}
+    rel=${ver##*-}
+    sed -i -E "s|^PKG_VERSION:=${ver}[[:space:]]*$|PKG_VERSION:=${base}|; \
+               s|^PKG_RELEASE:=?[[:space:]]*$|PKG_RELEASE:=${rel}|" "$mk"
+    echo "[pkg] 修正 apk 版本号: ${mk#feeds/} ${ver} -> ${base}-r${rel}"
+    apk_ver_fixed=$((apk_ver_fixed + 1))
+done
+echo "[pkg] apk 版本号归一化完成，共 $apk_ver_fixed 个"
+
 # 从 kiddin9 取包：源目录不存在就跳过，避免 cp 静默失败把编译拖到很久之后才报错
 kiddin9_cp() {
     if [ -d "../../kiddin9/$1" ]; then

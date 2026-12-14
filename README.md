@@ -52,6 +52,13 @@
 
 
 
+## 25.12 打包格式变更（apk）
+
+25.12 起 OpenWrt 用 **apk** 打包，包版本必须形如 `1.0-r4`。第三方 feed 里有些包写成
+`PKG_VERSION:=1.0-4` + 空的 `PKG_RELEASE`，`apk mkpkg` 会报 `package version is invalid` 并中断构建
+（`luci-app-fileassistant` 就栽在这）。`diy-part2.sh` 会在 feeds 安装后统一扫描并归一化这类版本号
+（只处理「纯数字.数字-数字」且 `PKG_RELEASE` 为空的，带字母后缀如 `1.0-rc1` 不受影响）。
+
 ## 美格（MeiG）模组
 
 默认装两套 QMI 驱动，覆盖美格常见型号：
