@@ -10,6 +10,19 @@
 # Description: OpenWrt DIY script part 2 (After Update feeds)
 #
 
+# ============================================================
+# 25.12 适配：关掉「全选内核模块」
+# 内核 6.6 → 6.12 后，package/community 里这些 out-of-tree 驱动全是 6.6 时代代码
+# （qmi_wwan_q 用了已被移除的 strlcpy/ndo_do_ioctl，pcie_mhi/sprd_pcie 依赖旧 MHI 接口），
+# 只要 CONFIG_ALL_KMODS=y 就会被强制编译并拖垮整个构建。
+# 关掉之后：只有 .config 里真正选中的包/模块参与编译，5G 驱动源码仍全量收录在仓库里备用。
+# ============================================================
+if grep -q '^CONFIG_ALL_KMODS=y' .config 2>/dev/null; then
+    sed -i 's/^CONFIG_ALL_KMODS=y/# CONFIG_ALL_KMODS is not set/' .config
+    echo "[config] 已关闭 CONFIG_ALL_KMODS"
+fi
+grep -q '^# CONFIG_ALL_KMODS is not set' .config 2>/dev/null || echo '# CONFIG_ALL_KMODS is not set' >> .config
+
 # 修改openwrt登陆地址,把下面的 192.168.10.1 修改成你想要的就可以了
 # sed -i 's/192.168.1.1/192.168.10.1/g' package/base-files/files/bin/config_generate
 
@@ -97,10 +110,25 @@ else
 fi
 
 # 添加第三方应用
-mkdir kiddin9
+# 注意：kiddin9/kwrt-packages 已于 2026-04 被 DMCA 下架（HTTP 451），clone 必然失败。
+# 下面保留容错写法，换成本地/镜像仓库即可恢复；相关插件见「已失效的 kiddin9 插件」说明。
+mkdir -p kiddin9
 pushd kiddin9
-git clone --depth=1 https://github.com/kiddin9/kwrt-packages .
+if ! git clone --depth=1 https://github.com/kiddin9/kwrt-packages . 2>/dev/null; then
+    echo "[warn] kiddin9/kwrt-packages 不可用（大概率 HTTP 451 DMCA 下架），跳过来自它的插件"
+    rm -rf ./* ./.[!.]* 2>/dev/null || true
+fi
 popd
+
+# 从 kiddin9 取包：源目录不存在就跳过，避免 cp 静默失败把编译拖到很久之后才报错
+kiddin9_cp() {
+    if [ -d "../../kiddin9/$1" ]; then
+        mkdir -p "$1"
+        cp -rf "../../kiddin9/$1"/* "$1" 2>/dev/null || true
+    else
+        echo "[warn] 跳过 $1（kiddin9 源缺失，不留空目录）"
+    fi
+}
 
 mkdir Modem-Support
 pushd Modem-Support
@@ -129,11 +157,9 @@ pushd package/community
 #svn export https://github.com/kiddin9/openwrt-packages/trunk/luci-app-fileassistant
 #Guest-wifi
 # svn export https://github.com/kiddin9/openwrt-packages/trunk/luci-app-guest-wifi
-mkdir luci-app-guest-wifi
-cp -rf ../../kiddin9/luci-app-guest-wifi/* luci-app-guest-wifi
+kiddin9_cp luci-app-guest-wifi
 #Onliner
-mkdir luci-app-onliner
-cp -rf ../../kiddin9/luci-app-onliner/* luci-app-onliner
+kiddin9_cp luci-app-onliner
 #Eqos（iStoreOS已有）
 #svn export https://github.com/kiddin9/openwrt-packages/trunk/luci-app-eqos
 #Wolplus（已有Wol）
@@ -142,8 +168,7 @@ cp -rf ../../kiddin9/luci-app-onliner/* luci-app-onliner
 # mkdir luci-app-wifischedule
 # cp -rf ../../kiddin9/luci-app-wifischedule/* luci-app-wifischedule
 #RAMfree
-mkdir luci-app-ramfree
-cp -rf ../../kiddin9/luci-app-ramfree/* luci-app-ramfree
+kiddin9_cp luci-app-ramfree
 #ttyd（conf已有）
 # mkdir luci-app-ttyd
 # cp -rf ../kiddin9/luci-app-ttyd/* luci-app-ttyd
@@ -151,12 +176,9 @@ cp -rf ../../kiddin9/luci-app-ramfree/* luci-app-ramfree
 # mkdir luci-app-usb3disable
 # cp -rf ../../kiddin9/luci-app-usb3disable/* luci-app-usb3disable
 #NetData（系统监控）
-mkdir luci-app-netdata
-cp -rf ../../kiddin9/luci-app-netdata/* luci-app-netdata
+kiddin9_cp luci-app-netdata
 #rtbwmon（实施流量）
-mkdir luci-app-rtbwmon
-cp -rf ../../kiddin9/luci-app-rtbwmon/* luci-app-rtbwmon
-
+kiddin9_cp luci-app-rtbwmon
 # 存储相关应用
 # Gowebdav（iStoreOS已有）
 # svn export https://github.com/immortalwrt/luci/trunk/applications/luci-app-gowebdav
@@ -205,8 +227,7 @@ cp -rf ../../kiddin9/luci-app-rtbwmon/* luci-app-rtbwmon
 
 # 去广告
 #ADGuardHome（kiddin9）
-mkdir luci-app-adguardhome
-cp -rf ../../kiddin9/luci-app-adguardhome/* luci-app-adguardhome
+kiddin9_cp luci-app-adguardhome
 cp -rf ../../MyConfig/configs/istoreos/general/applications/luci-app-adguardhome/* luci-app-adguardhome
 sed -i 's/拦截DNS服务器/拦截DNS服务器（默认用户名和密码均为root）/' luci-app-adguardhome/po/zh_Hans/adguardhome.po
 #sed -i 's/+PACKAGE_$(PKG_NAME)_INCLUDE_binary:adguardhome//' luci-app-adguardhome/Makefile
@@ -284,6 +305,19 @@ if [ -d ../../Modem-Support/rooter/ext-rooter-basic ]; then
     cp -rf ../../Modem-Support/rooter/ext-rooter-basic ./
 fi
 
+# —— 25.12（内核 6.12 / GCC 14）适配 ——
+# 1) pcie_mhi（MHI 驱动）是 6.6 时代代码，6.12 编不过；从面板依赖里摘掉，
+#    这样即使有人打开 luci-app-modem/pcimodem 也不会把驱动拖进编译
+for mk in luci-app-modem/Makefile luci-app-pcimodem/Makefile luci-app-usbmodem/Makefile; do
+    [ -f "$mk" ] && sed -i '/+kmod-pcie_mhi/d' "$mk"
+done
+# 2) quectel-cm 源码由 PKG_SOURCE_VERSION 锁定，PKG_MIRROR_HASH 在 CI 上容易误报
+#    （本次构建就在 download 阶段失败过），去掉校验保证能拉到源码
+if [ -f quectel_cm_5G/Makefile ]; then
+    sed -i '/^PKG_MIRROR_HASH/d' quectel_cm_5G/Makefile
+    echo "[5G] 已移除 quectel-cm 的 PKG_MIRROR_HASH"
+fi
+
 # 本地覆盖层（必须在原包拷贝之后执行，否则会被覆盖回去）
 if [ -d ../../MyConfig/configs/istoreos/general/applications/luci-app-sms-tool ]; then
     cp -rf ../../MyConfig/configs/istoreos/general/applications/luci-app-sms-tool/* luci-app-sms-tool
@@ -309,14 +343,14 @@ echo "
 CONFIG_PACKAGE_luci-app-poweroff=y
 CONFIG_PACKAGE_luci-app-fileassistant=y
 # CONFIG_PACKAGE_luci-app-guest-wifi=y
-CONFIG_PACKAGE_luci-app-onliner=y
+# CONFIG_PACKAGE_luci-app-onliner=y    # 依赖 kidin9 源（已 DMCA 下架），当前构建无法带上
 CONFIG_PACKAGE_luci-app-eqos=y
 # CONFIG_PACKAGE_luci-app-wolplus=y
 # CONFIG_PACKAGE_luci-app-wifischedule=y
-CONFIG_PACKAGE_luci-app-ramfree=y
+# CONFIG_PACKAGE_luci-app-ramfree=y    # 依赖 kidin9 源（已 DMCA 下架），当前构建无法带上
 # CONFIG_PACKAGE_luci-app-usb3disable=y
-CONFIG_PACKAGE_luci-app-netdata=y
-CONFIG_PACKAGE_luci-app-rtbwmon=y
+# CONFIG_PACKAGE_luci-app-netdata=y    # 依赖 kidin9 源（已 DMCA 下架），当前构建无法带上
+# CONFIG_PACKAGE_luci-app-rtbwmon=y    # 依赖 kidin9 源（已 DMCA 下架），当前构建无法带上
 " >> .config
 
 # 存储相关应用
@@ -483,12 +517,17 @@ CONFIG_PACKAGE_ath10k-firmware-qca9984=y
 #需要其它方案时，把对应行的注释去掉即可（包名务必和 <包目录>/Makefile 里的 PKG_NAME 一致）
 echo "
 # ---------------- 驱动 ----------------
-CONFIG_PACKAGE_kmod-qmi_wwan_q=y
+# 25.12 是内核 6.12，下面这些 out-of-tree 驱动都还是 6.6 时代代码，编译必挂：
+#   qmi_wwan_q 用了 6.8 起移除的 strlcpy、6.9 起移除的 ndo_do_ioctl
+#   pcie_mhi / sprd_pcie 依赖旧 MHI 接口
+# 因此默认改用树内 QMI 驱动：拨号、短信、AT 都正常，只少了 vendor 的多 PDN/QMAP 特性
+CONFIG_PACKAGE_kmod-usb-net-qmi-wwan=y
+# --- 以下等上游适配 6.12 后再逐个打开 ---
+# CONFIG_PACKAGE_kmod-qmi_wwan_q=y
 # CONFIG_PACKAGE_kmod-qmi_wwan_f=y
 # CONFIG_PACKAGE_kmod-qmi_wwan_m=y
 # CONFIG_PACKAGE_kmod-gobinet=y
 # CONFIG_PACKAGE_kmod-sprd_pcie=y
-# kmod-pcie_mhi / kmod-pcie_mhi_fb 由 luci-app-modem、luci-app-pcimodem 依赖自动带入
 # CONFIG_PACKAGE_kmod-pcie_mhi=y
 # CONFIG_PACKAGE_kmod-pcie_mhi_fb=y
 

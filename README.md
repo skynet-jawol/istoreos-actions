@@ -52,6 +52,16 @@
 
 
 
+## 已知限制（25.12 线）
+
+1. **5G 厂商驱动在 6.12 上编不过**：`qmi_wwan_q` 用了内核 6.8 才移除的 `strlcpy`、6.9 移除的 `ndo_do_ioctl`，
+   `pcie_mhi` / `sprd_pcie` 依赖旧 MHI 接口。源码全量收录在 `package/community/`，但 `.config` 默认改用树内
+   `kmod-usb-net-qmi-wwan`：拨号、短信、AT 正常，仅少了厂商的多 PDN/QMAP 特性。等上游适配 6.12 可逐个打开。
+2. **`CONFIG_ALL_KMODS` 已关闭**：否则上面那些驱动会被强制编译并拖垮构建。镜像只带 `.config` 选中的模块，
+   其余 kmod 走 iStoreOS 官方源按需安装。
+3. **kiddin9/kwrt-packages 已被 DMCA 下架**（HTTP 451，2026-04）：`luci-app-onliner` / `ramfree` / `netdata` /
+   `rtbwmon` / `guest-wifi` 因此无法带上（`.config` 里已注释说明）；`luci-app-adguardhome` 可改用 luci 官方源。
+
 ## 默认配置
 
 - IP: `http://192.168.10.1` or `http://iStoreOS.lan/`
