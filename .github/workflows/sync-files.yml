@@ -15,26 +15,7 @@ jobs:
 
     - name: 下载架构编译配置文件
       run: |
-        mkdir -p ./rk33xx
-        wget -O  ./rk33xx/feeds.conf https://fw0.koolcenter.com/iStoreOS-22.03/r2s/feeds.conf
-        wget -O  ./rk33xx/.config https://fw0.koolcenter.com/iStoreOS-22.03/r2s/config.buildinfo
-
-        mkdir -p ./rk33xx-24.10
-        wget -O  ./rk33xx-24.10/feeds.conf https://fw0.koolcenter.com/iStoreOS/r2s/feeds.conf
-        wget -O  ./rk33xx-24.10/.config https://fw0.koolcenter.com/iStoreOS/r2s/config.buildinfo
-
-        mkdir -p ./rk35xx
-        wget -O ./rk35xx/feeds.conf https://fw0.koolcenter.com/iStoreOS-22.03/h88k/feeds.conf
-        wget -O ./rk35xx/.config https://fw0.koolcenter.com/iStoreOS-22.03/h88k/config.buildinfo
-
-        mkdir -p ./rk35xx-24.10
-        wget -O ./rk35xx-24.10/feeds.conf https://fw0.koolcenter.com/iStoreOS/h88k/feeds.conf
-        wget -O ./rk35xx-24.10/.config https://fw0.koolcenter.com/iStoreOS/h88k/config.buildinfo
-
-        mkdir -p ./x86
-        wget -O ./x86/feeds.conf https://fw0.koolcenter.com/iStoreOS-22.03/x86_64_efi/feeds.conf
-        wget -O ./x86/.config https://fw0.koolcenter.com/iStoreOS-22.03/x86_64_efi/config.buildinfo
-
+        # 只同步 x86-64（iStoreOS 24.10）的配置，其它架构已从本仓库移除
         mkdir -p ./x86-24.10
         wget -O ./x86-24.10/feeds.conf https://fw0.koolcenter.com/iStoreOS/x86_64_efi/feeds.conf
         wget -O ./x86-24.10/.config https://fw0.koolcenter.com/iStoreOS/x86_64_efi/config.buildinfo

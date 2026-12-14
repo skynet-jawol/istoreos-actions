@@ -44,13 +44,10 @@ jobs:
     strategy:
       matrix:
         REPO_BRANCH:
-          # - main
-          # - istoreos-22.03
-          # - istoreos-23.05
           - istoreos-24.10
+        # 本仓库只编译 x86-64。要恢复其它架构，需同时补回对应的 <架构>/ 目录
+        # （.config + feeds.conf）以及 sync-files.yml 里的下载任务。
         ARCHITECTURE:
-          - rk33xx-24.10
-          - rk35xx-24.10
           - x86-24.10
         os:
           # - ubuntu-22.04

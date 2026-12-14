@@ -191,21 +191,17 @@ cp -rf ../../kiddin9/luci-app-rtbwmon/* luci-app-rtbwmon
 #VSSR（Hello Word）
 # svn export https://github.com/jerrykuku/lua-maxminddb/trunk lua-maxminddb
 # svn export https://github.com/jerrykuku/luci-app-vssr/trunk luci-app-vssr
-if [ "$1" = "istoreos-22.03" ]; then
-    #OpenClash
-    mkdir luci-app-openclash
-    cp -rf ../../kiddin9/luci-app-openclash/* luci-app-openclash
-    cp -rf ../../MyConfig/configs/istoreos/general/applications/luci-app-openclash/* luci-app-openclash
-fi
-#加入OpenClash核心
-chmod -R a+x $GITHUB_WORKSPACE/scripts/preset-clash-core.sh
-if [ "$2" = "rk33xx" ] || [ "$2" = "rk33xx-23.05" ] || [ "$2" = "rk33xx-24.10" ]; then
-    $GITHUB_WORKSPACE/scripts/preset-clash-core.sh arm64
-elif [ "$2" = "rk35xx" ] || [ "$2" = "rk35xx-23.05" ] || [ "$2" = "rk35xx-24.10" ]; then
-    $GITHUB_WORKSPACE/scripts/preset-clash-core.sh arm64
-elif [ "$2" = "x86" ] || [ "$2" = "x86-23.05" ] || [ "$2" = "x86-24.10" ]; then
-    $GITHUB_WORKSPACE/scripts/preset-clash-core.sh amd64
-fi
+# OpenClash：上游只在 22.03 线预置（kiddin9 源 + MyConfig 覆盖层）。
+# 本仓库已裁剪为只编译 24.10，这里显式停用，避免 .config 里挂一个永远不存在的包名。
+# 若要给 24.10 上 OpenClash，需先确认 kidin9 源里该包能通过 24.10 编译，再放开下面两段。
+# if [ "$1" = "istoreos-22.03" ]; then
+#     mkdir luci-app-openclash
+#     cp -rf ../../kiddin9/luci-app-openclash/* luci-app-openclash
+#     cp -rf ../../MyConfig/configs/istoreos/general/applications/luci-app-openclash/* luci-app-openclash
+# fi
+# 加入OpenClash核心（仅在拷贝了 luci-app-openclash 时才需要，x86 用 amd64）
+# chmod -R a+x $GITHUB_WORKSPACE/scripts/preset-clash-core.sh
+# $GITHUB_WORKSPACE/scripts/preset-clash-core.sh amd64
 
 # 去广告
 #ADGuardHome（kiddin9）
@@ -262,43 +258,44 @@ sed -i 's/拦截DNS服务器/拦截DNS服务器（默认用户名和密码均为
 #OpenAppFilter（conf已有）
 # svn export https://github.com/destan19/OpenAppFilter/trunk OpenAppFilter
 
-# 5G通信模组拨号工具
-mkdir quectel_QMI_WWAN
-# mkdir fibocom_QMI_WWAN
-# mkdir meig_QMI_WWAN
-# mkdir tw_QMI_WWAN
-mkdir quectel_cm_5G
-mkdir quectel_MHI
-# mkdir luci-app-hypermodem
-cp -rf ../../Modem-Support/quectel_QMI_WWAN/* quectel_QMI_WWAN
-# cp -rf ../../Modem-Support/fibocom_QMI_WWAN/* fibocom_QMI_WWAN
-# cp -rf ../../Modem-Support/meig_QMI_WWAN/* meig_QMI_WWAN
-# cp -rf ../../Modem-Support/tw_QMI_WWAN/* tw_QMI_WWAN
-cp -rf ../../Modem-Support/quectel_cm_5G/* quectel_cm_5G
-cp -rf ../../Modem-Support/quectel_MHI/* quectel_MHI
-# cp -rf ../../Modem-Support/luci-app-hypermodem/* luci-app-hypermodem
+# ============================================================
+# 5G 通信模组支持（全量收录）
+# 上游：https://github.com/Siriling/5G-Modem-Support
+# 这里只负责把包源码放进 package/community，是否编进固件由文件末尾
+# 「5G相关」配置块决定——默认只启用 quectel QMI 主流方案。
+# ============================================================
 
-# 5G模组短信插件
-# cp -rf temp/luci-app-sms-tool/* luci-app-sms-tool
-mkdir sms-tool
-mkdir luci-app-sms-tool
-cp -rf ../../Modem-Support/sms-tool/* sms-tool
-cp -rf ../../Modem-Support/luci-app-sms-tool/* luci-app-sms-tool
-cp -rf ../../MyConfig/configs/istoreos/general/applications/luci-app-sms-tool/* luci-app-sms-tool
+# 驱动 + 拨号工具 + LuCI 插件 + 工具链（扁平包，整目录拷贝）
+for pkg in \
+    fibocom-dial fibocom_MHI fibocom_QMI_WWAN \
+    quectel_Gobinet quectel_MHI quectel_QMI_WWAN quectel_SRPD_PCIE quectel_cm_5G \
+    meig-cm meig_QMI_WWAN \
+    luci-app-cpe luci-app-gobinetmodem luci-app-hypermodem luci-app-modem \
+    luci-app-pcimodem luci-app-spdmodem luci-app-usbmodem luci-app-sms-tool \
+    sendat sms-tool ndisc ; do
+    cp -rf ../../Modem-Support/"$pkg" ./
+done
 
-# 5G模组信息插件
+# rooter/ 是 ROOter 项目的一整包（0basicapps/、0protocols/ 下面还有 ~40 个包，含
+# luci-proto-mbim、nft-qos 这类会和 iStoreOS 基础源重名的），整包塞进 package/community 会撞名，
+# 所以这里只收录 .config 里引用的基础信息插件；其它包需要时按
+# ../../Modem-Support/rooter/<分组>/<包名> 单独拷
+if [ -d ../../Modem-Support/rooter/ext-rooter-basic ]; then
+    cp -rf ../../Modem-Support/rooter/ext-rooter-basic ./
+fi
+
+# 本地覆盖层（必须在原包拷贝之后执行，否则会被覆盖回去）
+if [ -d ../../MyConfig/configs/istoreos/general/applications/luci-app-sms-tool ]; then
+    cp -rf ../../MyConfig/configs/istoreos/general/applications/luci-app-sms-tool/* luci-app-sms-tool
+fi
+
+# 注意：上游 luci-app-modem 自带 po/zh_Hans，若出现中文词条重复/乱码，
+# 编译前执行 rm -rf luci-app-modem/po/zh_Hans 即可（原脚本删的是上游目录，等于没生效）
+
+# 5G模组信息插件（第三方，默认未启用）
 # svn export https://github.com/qiuweichao/luci-app-modem-info/trunk/luci-app-3ginfo-lite
 # svn export https://github.com/owner888/luci-app-3ginfo-zh_cn/trunk/3ginfo
 # svn export https://github.com/owner888/luci-app-3ginfo-zh_cn/trunk/luci-app-3ginfo
-
-# 5G模组IPv6
-mkdir ndisc
-cp -rf ../../Modem-Support/ndisc/* ndisc
-
-# 5G模组信息插件+AT工具
-mkdir luci-app-modem
-cp -rf ../../Modem-Support/luci-app-modem/* luci-app-modem
-rm -rf ../../Modem-Support/luci-app-modem/po/zh_Hans #解决汉化问题
 popd
 
 # 5G模组拨号脚本
@@ -318,8 +315,8 @@ CONFIG_PACKAGE_luci-app-eqos=y
 # CONFIG_PACKAGE_luci-app-wifischedule=y
 CONFIG_PACKAGE_luci-app-ramfree=y
 # CONFIG_PACKAGE_luci-app-usb3disable=y
-CONFIG_PACKAGE_luci-app-luci-app-netdata=y
-CONFIG_PACKAGE_luci-app-luci-app-rtbwmon=y
+CONFIG_PACKAGE_luci-app-netdata=y
+CONFIG_PACKAGE_luci-app-rtbwmon=y
 " >> .config
 
 # 存储相关应用
@@ -391,7 +388,8 @@ echo "
 # CONFIG_PACKAGE_luci-app-vssr_INCLUDE_ShadowsocksR_Server=y
 
 #Openclash
-CONFIG_PACKAGE_luci-app-openclash=y
+# 仅在预置了 luci-app-openclash 包目录时才有效（见本文件前面的说明），24.10 线默认不带
+# CONFIG_PACKAGE_luci-app-openclash=y
 " >> .config
 
 # 去广告应用
@@ -481,43 +479,49 @@ CONFIG_PACKAGE_ath10k-firmware-qca988x=y
 CONFIG_PACKAGE_ath10k-firmware-qca9984=y
 " >> .config
 
-#5G相关
+#5G相关（全量包已收录，这里只默认启用主流方案：quectel QMI 拨号 + 短信 + AT/信息面板）
+#需要其它方案时，把对应行的注释去掉即可（包名务必和 <包目录>/Makefile 里的 PKG_NAME 一致）
 echo "
-# 5G模组信号插件
-# CONFIG_PACKAGE_ext-rooter-basic=y
-
-# 5G模组短信插件
-CONFIG_PACKAGE_luci-app-sms-tool=y
-
-# 5G模组信息插件
-# CONFIG_PACKAGE_luci-app-3ginfo-lite=y
-# CONFIG_PACKAGE_luci-app-3ginfo=y
-
-# 5G模组信息插件+AT工具
-# CONFIG_PACKAGE_luci-app-cpe=y
-# CONFIG_PACKAGE_sendat=y
-CONFIG_PACKAGE_sms-tool=y
-CONFIG_PACKAGE_luci-app-modem=y
+# ---------------- 驱动 ----------------
 CONFIG_PACKAGE_kmod-qmi_wwan_q=y
 # CONFIG_PACKAGE_kmod-qmi_wwan_f=y
 # CONFIG_PACKAGE_kmod-qmi_wwan_m=y
-# CONFIG_PACKAGE_kmod-qmi_wwan_t=y
-
-# QMI拨号工具（移远，广和通）
-# CONFIG_PACKAGE_quectel-CM-5G=y
-# CONFIG_PACKAGE_fibocom-dial=y
-
-# QMI拨号软件
-# CONFIG_PACKAGE_luci-app-hypermodem=y
-
-# Gobinet拨号软件
 # CONFIG_PACKAGE_kmod-gobinet=y
+# CONFIG_PACKAGE_kmod-sprd_pcie=y
+# kmod-pcie_mhi / kmod-pcie_mhi_fb 由 luci-app-modem、luci-app-pcimodem 依赖自动带入
+# CONFIG_PACKAGE_kmod-pcie_mhi=y
+# CONFIG_PACKAGE_kmod-pcie_mhi_fb=y
+
+# ---------------- 拨号工具 ----------------
+CONFIG_PACKAGE_quectel-cm=y
+# CONFIG_PACKAGE_fibocom-dial=y
+# CONFIG_PACKAGE_meig-cm=y
+
+# ---------------- LuCI 界面 ----------------
+# Modem 管理（拨号+AT+信息，推荐）
+CONFIG_PACKAGE_luci-app-modem=y
+# PCIe/MHI 模组面板
+# CONFIG_PACKAGE_luci-app-pcimodem=y
+# USB 模组面板
+# CONFIG_PACKAGE_luci-app-usbmodem=y
+# Gobinet 拨号面板
 # CONFIG_PACKAGE_luci-app-gobinetmodem=y
+# 紫光展锐 PCIe 面板
+# CONFIG_PACKAGE_luci-app-spdmodem=y
+# HyperModem（第三方面板，和 luci-app-modem 二选一更稳）
+# CONFIG_PACKAGE_luci-app-hypermodem=y
+# 精简版信息插件
+# CONFIG_PACKAGE_luci-app-cpe=y
 
-# 串口调试工具
+# ---------------- 短信 / AT / 信息 ----------------
+CONFIG_PACKAGE_sms-tool=y
+CONFIG_PACKAGE_luci-app-sms-tool=y
+CONFIG_PACKAGE_ndisc6=y
+# CONFIG_PACKAGE_ext-rooter-basic=y
+# CONFIG_PACKAGE_sendat=y
+
+# ---------------- 调试 / 脚本拨号依赖 ----------------
 CONFIG_PACKAGE_minicom=y
-
-# 脚本拨号工具依赖
 CONFIG_PACKAGE_procps-ng=y
 CONFIG_PACKAGE_procps-ng-ps=y
 " >> .config
