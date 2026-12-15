@@ -112,6 +112,9 @@
 ## 默认配置
 
 - IP: `http://192.168.10.1` or `http://iStoreOS.lan/`
+  - 单网口 x86 机器：25.12 的 `rescan_nic.sh` 默认把唯一网口设成 `lan=dhcp`（旁路由思路），
+    会导致没有固定 IP、访问不了。`diy-part2.sh` 已打补丁改成静态 LAN；想换网段就改 workflow
+    里的 `lan_ip` 输入（或构建后 `uci set network.lan.ipaddr=...`）
 - 用户名: `root`
 - 密码: `password`
 - 如果设备只有一个网口，则此网口就是 `LAN` , 如果大于一个网口, 默认第一个网口是 `WAN` 口, 其它都是 `LAN`

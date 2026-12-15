@@ -30,6 +30,19 @@ for sym in kmod-drm-i915-coex kmod-drm-xe-sriov kmod-intel-sriov-compat; do
 done
 echo "[config] 已关闭 Intel 核显 SR-IOV 相关包（25.12 上编不过）"
 
+# ============================================================
+# 单网口 x86 机器：iStoreOS 的 rescan_nic.sh 会把唯一的 eth0 设成 lan=dhcp
+# （按「单臂/旁路由」设计），导致刷完拿不到固定 IP，192.168.10.1 根本不存在。
+# 去掉 'dhcp' 参数 → 默认 static lan，IP 取 config_generate 的默认值
+# （workflow 的「设置LAN IP地址」步骤已把它 sed 成 lan_ip 输入值）。
+# 多网口机器走另一分支，本来就是静态的，不受影响。
+# ============================================================
+RESCAN_SH=package/base-files/files/usr/libexec/rescan_nic.sh
+if [ -f "$RESCAN_SH" ]; then
+    sed -i "s/ucidef_set_interface_lan 'eth0' 'dhcp'/ucidef_set_interface_lan 'eth0'/" "$RESCAN_SH"
+    echo "[lan] 单网口 x86 改为默认静态 LAN"
+fi
+
 # 修改openwrt登陆地址,把下面的 192.168.10.1 修改成你想要的就可以了
 # sed -i 's/192.168.1.1/192.168.10.1/g' package/base-files/files/bin/config_generate
 
