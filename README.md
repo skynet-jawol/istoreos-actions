@@ -130,7 +130,8 @@
 | 启动       | 包名称                                              |
 | ---------- | --------------------------------------------------- |
 | X86-64     | istoreos-x86-64-generic-squashfs-combined.img.gz    |
-| X86-64-EFI | storeos-x86-64-generic-squashfs-combined-efi.img.gz |
+| X86-64-EFI | istoreos-x86-64-generic-squashfs-combined-efi.img.gz |
+| LiveCD ISO | istoreos-x86-64-generic-*.iso（约 300MB，可放 Ventoy 或 dd 到小 U 盘） |
 
 # 四、资源
 
