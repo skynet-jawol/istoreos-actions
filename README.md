@@ -41,9 +41,11 @@
 - 5G 模组：全量收录 Quectel / Fibocom / Meig 驱动 + 拨号工具 + LuCI 面板 + 短信/AT 工具
 - 默认启用的 5G 组件
   - `luci-app-modem`（拨号 + AT + 信息面板）
-  - `kmod-qmi_wwan_q` + `quectel-cm`（QMI 拨号）
+  - `kmod-usb-net-qmi-wwan` + `kmod-qmi_wwan_m` + `quectel-cm`（QMI 拨号）
+  - `cdc_mbim` + `umbim`（MBIM 拨号，用 OpenWrt 自带的 `mbim` 协议）
   - `sms-tool` + `luci-app-sms-tool`（短信收发）
   - `ndisc6`（模组 IPv6）
+  - `qmi-utils`（qmicli）+ `mbim-utils`（mbimcli）：没有 AT 口的模组靠它们查 SIM / 注册 / 信号
 - 默认启用的常用插件
   - Onliner、RAMFree、Eqos、Poweroff、FileAssistant、NetData、rtbwmon、Socat
 - 已收录但默认关闭（改 `scripts/diy-part2.sh` 里的配置块即可打开）
@@ -74,18 +76,44 @@
 （`luci-app-fileassistant` 就栽在这）。`diy-part2.sh` 会在 feeds 安装后统一扫描并归一化这类版本号
 （只处理「纯数字.数字-数字」且 `PKG_RELEASE` 为空的，带字母后缀如 `1.0-rc1` 不受影响）。
 
+## 宇阁（Yuge）MBIM 模组
+
+实测 `05c6:9085`（固件 `WG920_NC5`）工作在 MBIM 组合：接口 0 是 DIAG、1 是 ADB、2/3 是 MBIM。
+内核自带 `cdc_mbim` 直接绑定，生成 `/dev/cdc-wdm0` 和 `wwan0`，不需要额外驱动。
+
+- **这个组合没有 AT 口**：`luci-app-modem` 按 VID `05c6` 把它当成美格，把 DIAG/ADB 口当 AT 口用，
+  所以面板里的信息、短信、AT 调试都不可用
+- **拨号**：用 OpenWrt 自带的 `mbim` 协议（电信 APN `ctnet`，移动 `cmnet`，联通 `3gnet`）：
+
+  ```sh
+  uci set network.wwan=interface
+  uci set network.wwan.proto='mbim'
+  uci set network.wwan.device='/dev/cdc-wdm0'
+  uci set network.wwan.apn='ctnet'
+  uci set network.wwan.pdptype='ipv4v6'
+  uci commit network
+  uci add_list firewall.@zone[1].network='wwan' && uci commit firewall
+  ifup wwan
+  ```
+- **查 SIM / 信号**：`qmicli -p -d /dev/cdc-wdm0 --device-open-mbim --uim-get-card-status`
+  （QMI-over-MBIM），或 `mbimcli -p -d /dev/cdc-wdm0 --query-subscriber-ready-status`
+
 ## 美格（MeiG）模组
 
 默认装两套 QMI 驱动，覆盖美格常见型号：
 
 | 驱动 | 覆盖 | 说明 |
 |---|---|---|
-| `kmod-qmi_wwan_m`（美格厂商，**实际生效**） | `0x2dee/0x4d22`（SRM815 / SRM825L）+ `0x05c6/0xf601`（SLM750 / SLM730） | 含 SRM815 必需的 workaround：强制 RawIP、CDC DTR 激活数据口、NDIS 口识别 |
-| `kmod-usb-net-qmi-wwan`（树内，装但被屏蔽） | `0x2dee/0x4d22` | 留作后备，用 `files/etc/modprobe.d/meig-qmi.conf` 屏蔽自动加载 |
+| `kmod-usb-net-qmi-wwan`（树内，通用） | `0x2dee/0x4d22` 及其它厂商 QMI 模组 | 正常加载 |
+| `kmod-qmi_wwan_m`（美格厂商） | `0x2dee/0x4d22`（SRM815 / SRM825L）+ `0x05c6/0xf601`（SLM750 / SLM730） | 含 SRM815 的 workaround：强制 RawIP、CDC DTR 激活数据口、NDIS 口识别 |
 
-> 两套驱动都匹配 `0x2dee/0x4d22`，同时加载会抢绑定（谁先谁赢）。为避免树内驱动先绑而丢掉厂商 workaround，
-> 镜像里通过 `modprobe.d` 屏蔽树内 `qmi_wwan` 的自动加载，改由 `qmi_wwan_m` 接管；
-> 切回树内驱动的方法写在那个配置文件里。
+> 两套驱动都匹配 `0x2dee/0x4d22`，同时加载谁先注册谁绑定。以前镜像会屏蔽树内 `qmi_wwan`，
+> 让美格稳定走厂商驱动；换成宇阁模组后这个屏蔽已去掉，免得影响移远等其它 QMI 模组。
+> 重新用美格 SRM815 时，在设备上执行：
+>
+> ```sh
+> echo 'blacklist qmi_wwan' > /etc/modprobe.d/meig-qmi.conf && reboot
+> ```
 
 - **驱动补丁**：厂商驱动是 6.6 时代代码，仓库里带了一份 6.12 适配补丁
   （`patches/meig-qmi-wwan-6.12.patch`：补原型、`usb_cdc_wdm_register` 新参数、`dev_addr` 只读、注释嵌套），

@@ -576,15 +576,12 @@ echo "
 # 25.12 是内核 6.12，下面这些 out-of-tree 驱动都还是 6.6 时代代码，编译必挂：
 #   qmi_wwan_q 用了 6.8 起移除的 strlcpy、6.9 起移除的 ndo_do_ioctl
 #   pcie_mhi / sprd_pcie 依赖旧 MHI 接口
-# 美格（MeiG）SRM815 专供：只装厂商 QMI 驱动 qmi_wwan_m
-# 为什么不用树内 kmod-usb-net-qmi-wwan：
-#   厂商驱动里有 SRM815 必需的 workaround（qmi_wwan_m.c:384）
-#     · 强制 RawIP（IFF_NOARP）
-#     · 发 CDC SET_CONTROL_LINE_STATE(0x22) 拉 DTR，否则数据通道不激活
-#     · 按「5 个接口时 interface 5 是 NDIS 口」判断数据口（qmi_wwan_m.c:948）
-#   两套驱动都认 0x2dee/0x4d22，同时装会抢绑定，谁先加载谁赢。
-#   所以两套都装（树内留作后备），再用 files/etc/modprobe.d/meig-qmi.conf 屏蔽树内驱动的自动加载，
-#   让厂商驱动稳定接管；要切回去看那个文件里的说明
+# QMI 驱动：树内 qmi_wwan（通用，正常加载）+ 美格厂商 qmi_wwan_m（备用）
+#   qmi_wwan_m 里有美格 SRM815 的 workaround（qmi_wwan_m.c:384 强制 RawIP、拉 DTR；
+#   :948 按 5 接口识别 NDIS 口）。两套驱动都认 0x2dee/0x4d22，同时加载谁先注册谁绑定。
+#   以前用 files/etc/modprobe.d/meig-qmi.conf 屏蔽树内 qmi_wwan，让美格稳定走厂商驱动；
+#   现在换成宇阁 MBIM 模组，屏蔽会连累移远等其它 QMI 模组，已去掉。
+#   重新用美格时，在设备上写一行 `blacklist qmi_wwan` 到 /etc/modprobe.d/meig-qmi.conf 即可
 CONFIG_PACKAGE_kmod-usb-net-qmi-wwan=y
 CONFIG_PACKAGE_kmod-qmi_wwan_m=y
 # --- 以下等上游适配 6.12 后再逐个打开 ---
@@ -630,6 +627,12 @@ CONFIG_PACKAGE_ndisc6=y
 # CONFIG_PACKAGE_sendat=y
 
 # ---------------- 调试 / 脚本拨号依赖 ----------------
+# qmicli / mbimcli：没有 AT 口的模组（如宇阁 05c6:9085 MBIM 组合，只有 DIAG/ADB/MBIM）
+# 只能靠它们查 SIM、注册、信号；qmicli 走 QMI-over-MBIM：
+#   qmicli -p -d /dev/cdc-wdm0 --device-open-mbim --uim-get-card-status
+CONFIG_PACKAGE_qmi-utils=y
+CONFIG_LIBQMI_WITH_MBIM_QMUX=y
+CONFIG_PACKAGE_mbim-utils=y
 CONFIG_PACKAGE_minicom=y
 CONFIG_PACKAGE_procps-ng=y
 CONFIG_PACKAGE_procps-ng-ps=y
