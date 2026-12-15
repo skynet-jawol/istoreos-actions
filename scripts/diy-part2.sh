@@ -626,4 +626,6 @@ CONFIG_PACKAGE_procps-ng-ps=y
 echo "
 CONFIG_GRUB_IMAGES=y
 CONFIG_VMDK_IMAGES=y
+# 生成 LiveCD ISO（可放进 Ventoy 直接启动，体积约 300MB，比 2.4GB 的 combined 镜像小得多）
+CONFIG_ISO_IMAGES=y
 " >> .config
