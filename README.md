@@ -40,11 +40,12 @@
   （当前最新基于 OpenWrt 25.12.6 / 内核 6.12.112，分支最新 commit `c9b0d807`；上游 OpenWrt v25.12.7 尚待 iStoreOS 合并）
 - 移除 ddnsto
 - 移除 bootstrap 主题
-- 移除 OAF（`luci-app-oaf` / `appfilter` / `kmod-oaf`）、Socat（`luci-app-socat`）、Dockerman（`luci-app-dockerman`）
-- 保留 Docker 引擎（`docker` / `dockerd` / `containerd` / `docker-compose`），但不默认安装 Dockerman 面板
+- 移除 OAF（`luci-app-oaf` / `appfilter` / `kmod-oaf`）、Socat（`luci-app-socat`）
+- 保留 Docker 引擎（`docker` / `dockerd` / `containerd` / `docker-compose`），并恢复 Dockerman 面板（`luci-app-dockerman` + 中文包）
 - 默认代理插件选用 mihomo（Nikki：`mihomo-meta` + `nikki` + `luci-app-nikki` + 中文语言包），不启用 OpenClash
 - 性能优化：默认开启软件 flow offload，启动时将 CPU governor 设为 `performance`
-- 无线默认优化：MT7925 5GHz 默认信道 149 / HE80 / 国家 CN / `ieee80211d=1`，AP 默认 `dtim_period=2`、`disassoc_low_ack=1`（不保存个人 SSID/密码）
+- 网络栈优化：`kmod-tcp-bbr` + `fq_codel`（`/etc/sysctl.d/99-network-tuning.conf`），并开启 `tcp_mtu_probing=1`
+- 无线默认优化：MT7925 5GHz 默认信道 149 / HE80 / 国家 CN / `ieee80211d=1`，AP 默认 `dtim_period=2`、`disassoc_low_ack=1`、`multicast_to_unicast_all=1`（不保存个人 SSID/密码）
 - MT7925 Tx-Power 显示修复：默认构建打入 `patches/mt76-txpower-reporting.patch`，只修正 `iw`/`iwinfo` 的 3 dBm 上报值，不改变实际发射功率
 - 5G 模组：全量收录 Quectel / Fibocom / Meig 驱动 + 拨号工具 + LuCI 面板 + 短信/AT 工具
 - 默认启用的 5G 组件（移远 Quectel 方案，美格默认关闭）
@@ -55,7 +56,7 @@
   - `ndisc6`（模组 IPv6）
   - `qmi-utils`（qmicli）+ `mbim-utils`（mbimcli）：没有 AT 口的模组靠它们查 SIM / 注册 / 信号
 - 默认启用的常用插件
-  - Eqos、Poweroff、FileAssistant、Nikki（mihomo 透明代理）
+  - Eqos、Poweroff、FileAssistant、Dockerman、Nikki（mihomo 透明代理）
 - 已收录但默认关闭（改 `scripts/diy-part2.sh` 里的配置块即可打开）
   - ADGuardHome、OpenClash、解锁网易云音乐、UU 游戏加速器、Guest WiFi
   - 美格 `kmod-qmi_wwan_m`、Fibocom / Meig 驱动与拨号器、PCIe/MHI 面板、HyperModem、luci-app-cpe、sendat
@@ -71,7 +72,11 @@
 - 已开启 802.11be（WiFi 7）编译开关
 - 无线默认优化（`scripts/diy-part2.sh` 注入 `mac80211.uc`，不包含个人 SSID/密码）：
   - `wifi-device`：5GHz 默认信道 149、`HE80`（Wi-Fi 6）、`country='CN'`、`ieee80211d='1'`
-  - `wifi-iface`：默认 `dtim_period='2'`、`disassoc_low_ack='1'`
+  - `wifi-iface`：默认 `dtim_period='2'`、`disassoc_low_ack='1'`、`multicast_to_unicast_all='1'`
+- 进一步调优建议：
+  - `multicast_to_unicast_all='1'` 已开启，将 Wi-Fi 组播转单播，改善组播/唤醒类流量的空口效率
+  - 信道 149 / HE80 为默认；如现场 5GHz 干扰大，可在 LuCI 换成 36/44/157 等较空信道（保持 HE80）
+  - 客户端全部支持 Wi-Fi 7 时，可自行测试把 `htmode` 改为 `EHT80`；默认仍用兼容性最好的 `HE80`
 - **公开仓库不保存个人 WiFi 信息**：镜像默认不带 SSID/密码。刷机后进 LuCI「网络 → 无线」设置，
   或 SSH 执行（把示例改成自己的值）：
 
@@ -100,6 +105,20 @@
   6.12.112 交叉编译通过，`mt792x-lib.ko` 导出 `mt792x_get_txpower`、`mt7925-common.ko`
   引用它、`mt76-connac-lib.ko` 导出 `mt76_connac_get_rate_power_limit`，模块 vermagic 为
   `6.12.112 SMP mod_unload`
+
+## 网络性能调优（BBR / fq_codel）
+
+- `.config` 默认选中 `kmod-tcp-bbr`
+- `/etc/sysctl.d/99-network-tuning.conf` 默认设置：
+  ```ini
+  net.core.default_qdisc=fq_codel
+  net.ipv4.tcp_congestion_control=bbr
+  net.ipv4.tcp_mtu_probing=1
+  net.ipv4.tcp_slow_start_after_idle=0
+  ```
+- `fq_codel` 在该内核配置中已内置（`CONFIG_NET_SCH_FQ_CODEL=y`、`CONFIG_DEFAULT_FQ_CODEL=y`）
+- 软件 flow offload 已默认开启；如果以后要上 SQM/CAKE 做精细限速，请先关闭 flow offloading
+  （两者不要同时开启）
 
 ## 25.12 打包格式变更（apk）
 
@@ -143,6 +162,14 @@
   `patches/quectel-qmi-wwan-add-2c7c-0307.patch`）。若模组仍处于 Windows MSFT 组合且只暴露 AT 口，
   需要先用 AT 命令切到含 QMI 接口的正常 USB 组合，驱动才能绑定
 - 若其它模组 PID 不在 `qmi_wwan_q` 源码 `products[]` 静态表里，需要为其追加 ID 或动态绑定后才能自动接管
+- 进一步稳定性/性能优化：
+  - `luci-app-modem` 自带 `modem_network_task.sh`，每 5 秒检查 `AT+CGPADDR`，无 IPv4 或
+    `0.0.0.0` 时自动重拨/`ifup`（默认 `enable_dial=1`），无需额外看门狗
+  - `files/etc/hotplug.d/usb/90-wwan-no-autosuspend` 在 USB 模组枚举时，
+    对 Quectel `2c7c` / Fibocom `2cb7` / MeiG `2dee` / Qualcomm-Yuge `05c6` 关闭 USB autosuspend，
+    避免空闲后模组掉线或 QMI/MBIM 设备节点消失
+  - 内核网络栈默认 `tcp_mtu_probing=1`、`tcp_slow_start_after_idle=0`，缓解蜂窝链路 MTU 黑洞、
+    避免空闲后 TCP 吞吐重新慢启动
 
 ## 美格（MeiG）模组（默认关闭）
 

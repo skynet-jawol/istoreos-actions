@@ -1,0 +1,15 @@
+#!/bin/sh
+# Keep autosuspend disabled on USB cellular modems to avoid modem
+# resets / disappearing QMI and MBIM interfaces under idle power saving.
+
+[ "$ACTION" = "add" ] || exit 0
+[ "$DEVTYPE" = "usb_device" ] || exit 0
+
+vendor=$(printf '%s' "$PRODUCT" | cut -d/ -f1 | tr 'A-F' 'a-f')
+case "$vendor" in
+	2c7c|2cb7|2dee|05c6)
+		[ -w "/sys$DEVPATH/power/control" ] && echo on > "/sys$DEVPATH/power/control"
+		;;
+esac
+
+exit 0
