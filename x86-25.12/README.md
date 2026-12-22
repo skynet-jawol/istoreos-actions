@@ -3,7 +3,9 @@
 本目录供 `.github/workflows/build-istoreos-25.12.yml` 使用：
 
 - `ARCHITECTURE=x86-25.12` → 取本目录的 `.config` 与 `feeds.conf`
-- `REPO_BRANCH=istoreos-25.12` → 编译 iStoreOS 的 `istoreos-25.12` 分支（内核 6.12，版本号 25.12.x）
+- `REPO_BRANCH=istoreos-25.12` → 每次构建用 `git clone -b istoreos-25.12` 拉取 iStoreOS 该分支的最新提交，不固定 tag
+  （当前最新为 25.12.6 / OpenWrt 25.12.6 / 内核 6.12.112，分支最新 commit `c9b0d807`；
+  上游 OpenWrt 已发布 v25.12.7，但 iStoreOS 尚未合并，合并后下次构建会自动跟随）
 
 ## 配置来源（重要）
 

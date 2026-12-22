@@ -36,6 +36,8 @@
 
 ## 功能特性
 
+- 基础系统跟随最新版本：workflow 每次构建都 `git clone -b istoreos-25.12` 拉取 iStoreOS 最新提交，不固定旧 tag
+  （当前最新基于 OpenWrt 25.12.6 / 内核 6.12.112，分支最新 commit `c9b0d807`；上游 OpenWrt v25.12.7 尚待 iStoreOS 合并）
 - 移除 ddnsto
 - 移除 bootstrap 主题
 - 移除 OAF（`luci-app-oaf` / `appfilter` / `kmod-oaf`）、Socat（`luci-app-socat`）、Dockerman（`luci-app-dockerman`）
