@@ -1,0 +1,78 @@
+name: Build patched mt76 kmods
+
+on:
+  push:
+    branches:
+      - tmp/mt76-txpower-fix
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Prepare OpenWrt SDK
+        run: |
+          set -euo pipefail
+          SDK_VER=25.12.6
+          SDK_TAR=openwrt-sdk-${SDK_VER}-x86-64_gcc-14.3.0_musl.Linux-x86_64.tar.zst
+          curl -sSL --retry 3 -o /tmp/$SDK_TAR "https://downloads.openwrt.org/releases/${SDK_VER}/targets/x86/64/${SDK_TAR}"
+          tar --zstd -xf /tmp/$SDK_TAR -C /tmp
+          SDK=$(ls -d /tmp/openwrt-sdk-*)
+          echo "SDK=$SDK" >> $GITHUB_ENV
+
+      - name: Prepare mt76 package
+        run: |
+          set -euo pipefail
+          cd /tmp
+          git clone --depth 1 --filter=blob:none --sparse -b istoreos-25.12 https://github.com/istoreos/istoreos istoreos-mt76
+          cd istoreos-mt76
+          git sparse-checkout set package/kernel/mt76
+          cp -a package/kernel/mt76 "$SDK/package/kernel/"
+          cp "$GITHUB_WORKSPACE/patches/mt76-txpower-reporting.patch" \
+             "$SDK/package/kernel/mt76/patches/0202-wifi-mt76-fix-txpower-reporting.patch"
+          sed -i 's/^PKG_RELEASE:=3$/PKG_RELEASE:=4/' "$SDK/package/kernel/mt76/Makefile"
+          grep -n '^PKG_RELEASE' "$SDK/package/kernel/mt76/Makefile"
+
+      - name: Configure SDK
+        run: |
+          set -euo pipefail
+          cd "$SDK"
+          cat > .config <<'CFG'
+          CONFIG_TARGET_x86=y
+          CONFIG_TARGET_x86_64=y
+          CONFIG_TARGET_x86_64_DEVICE_generic=y
+          CONFIG_PACKAGE_kmod-mt76-core=y
+          CONFIG_PACKAGE_kmod-mt76-connac=y
+          CONFIG_PACKAGE_kmod-mt792x-common=y
+          CONFIG_PACKAGE_kmod-mt7925-common=y
+          CONFIG_PACKAGE_kmod-mt7925e=y
+          CONFIG_PACKAGE_kmod-mt7925-firmware=y
+          CFG
+          make defconfig
+          grep -E 'PACKAGE_kmod-mt(76-connac|792x-common|7925-common|7925e)|TARGET_x86' .config | head -20
+
+      - name: Build mt76 kmods
+        run: |
+          set -euo pipefail
+          cd "$SDK"
+          make package/kernel/mt76/compile -j$(nproc) V=s 2>&1 | tee /tmp/build.log
+
+      - name: Collect artifacts
+        if: always()
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/out
+          find "$SDK/bin" -name '*.apk' -exec cp {} /tmp/out/ \; 2>/dev/null || true
+          ls -l /tmp/out
+          tail -50 /tmp/build.log || true
+
+      - name: Upload apks
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mt76-apks
+          path: /tmp/out/*
+          if-no-files-found: warn
