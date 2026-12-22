@@ -43,6 +43,7 @@
 - 默认代理插件选用 mihomo（Nikki：`mihomo-meta` + `nikki` + `luci-app-nikki` + 中文语言包），不启用 OpenClash
 - 性能优化：默认开启软件 flow offload，启动时将 CPU governor 设为 `performance`
 - 无线默认优化：MT7925 5GHz 默认信道 149 / HE80 / 国家 CN / `ieee80211d=1`，AP 默认 `dtim_period=2`、`disassoc_low_ack=1`（不保存个人 SSID/密码）
+- MT7925 Tx-Power 显示修复：默认构建打入 `patches/mt76-txpower-reporting.patch`，只修正 `iw`/`iwinfo` 的 3 dBm 上报值，不改变实际发射功率
 - 5G 模组：全量收录 Quectel / Fibocom / Meig 驱动 + 拨号工具 + LuCI 面板 + 短信/AT 工具
 - 默认启用的 5G 组件（移远 Quectel 方案，美格默认关闭）
   - `luci-app-modem`（拨号 + AT + 信息面板）
@@ -86,8 +87,17 @@
   未设置密码；建议刷入后立即设置 SSID 和 WPA2/WPA3 密码）
 - 性能优化：默认开启软件 flow offload（`/etc/uci-defaults/99-istoreos-tuning` 设置
   `flow_offloading=1`、`flow_offloading_hw=0`），开机由 `/etc/rc.local` 把 CPU governor 设为 `performance`
-- **注意**：mt76 的 Tx-Power `3 dBm` 上报异常属于驱动统计字段问题（不影响实际发射功率），
-  修复补丁尚未合并进默认构建，后续单独验证后再加
+- **Tx-Power 上报修复已并入默认构建**：`scripts/diy-part2.sh` 会把
+  `patches/mt76-txpower-reporting.patch` 注入 `package/kernel/mt76/patches/`，并把 mt76 的
+  `PKG_RELEASE` 从 3 升到 4。补丁等价于上游 openwrt/mt76 的 `1e05654e6a` + `994443de60`：
+  只新增 `mt76_connac_get_rate_power_limit()`（调用现有只读功率计算函数）和
+  `mt792x_get_txpower()` 查询回调，从请求的 vif/link chanctx 推导 `*dbm`。
+  它不修改 `mt76_connac_mcu_rate_txpower_band()`、EEPROM/SAR 表或任何固件下发路径，
+  因此**只修正 `iw`/`iwinfo` 的 3 dBm 显示，不改变实际发射功率**。
+  已验证补丁可干净应用到 iStoreOS mt76 `39c960c3`（含已有 97 个补丁）源码；本地 SDK 用内核
+  6.12.112 交叉编译通过，`mt792x-lib.ko` 导出 `mt792x_get_txpower`、`mt7925-common.ko`
+  引用它、`mt76-connac-lib.ko` 导出 `mt76_connac_get_rate_power_limit`，模块 vermagic 为
+  `6.12.112 SMP mod_unload`
 
 ## 25.12 打包格式变更（apk）
 

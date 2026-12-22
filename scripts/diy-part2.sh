@@ -459,6 +459,24 @@ fi
 # svn export https://github.com/owner888/luci-app-3ginfo-zh_cn/trunk/luci-app-3ginfo
 popd
 
+# ============================================================
+# MT7925 Tx-Power 上报修复（只修正 iw/iwinfo 读数，不改实际发射功率）
+# 等价于 upstream openwrt/mt76 commits 1e05654e6a + 994443de60
+# ============================================================
+MT76_PKG=package/kernel/mt76
+if [ -d "$MT76_PKG" ]; then
+    mkdir -p "$MT76_PKG/patches"
+    cp "$GITHUB_WORKSPACE/patches/mt76-txpower-reporting.patch" \
+       "$MT76_PKG/patches/0900-wifi-mt76-txpower-reporting.patch"
+    if grep -q '^PKG_RELEASE:=3$' "$MT76_PKG/Makefile"; then
+        sed -i 's/^PKG_RELEASE:=3$/PKG_RELEASE:=4/' "$MT76_PKG/Makefile"
+    fi
+    echo "[wifi] 已加入 mt76 Tx-Power 上报修复补丁（PKG_RELEASE=$(sed -n 's/^PKG_RELEASE:=//p' "$MT76_PKG/Makefile" | head -1)）"
+else
+    echo "[wifi] 未找到 $MT76_PKG，无法加入 mt76 Tx-Power 修复补丁"
+    exit 1
+fi
+
 # 5G模组拨号脚本
 # mkdir -p package/base-files/files/root/5GModem
 # cp -rf $GITHUB_WORKSPACE/tools/5G模组拨号脚本/5GModem/* package/base-files/files/root/5GModem
