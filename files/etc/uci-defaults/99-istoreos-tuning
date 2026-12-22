@@ -1,0 +1,11 @@
+#!/bin/sh
+# Enable software flow offloading (netfilter flowtable) by default;
+# keep hardware offload disabled for broad driver compatibility.
+
+if uci -q show firewall.@defaults[0] >/dev/null 2>&1; then
+	uci -q set firewall.@defaults[0].flow_offloading='1'
+	uci -q set firewall.@defaults[0].flow_offloading_hw='0'
+	uci -q commit firewall
+fi
+
+exit 0

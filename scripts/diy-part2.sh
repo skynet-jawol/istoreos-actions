@@ -42,6 +42,56 @@ if [ -f "$RESCAN_SH" ]; then
     echo "[lan] 单网口 x86 改为默认静态 LAN"
 fi
 
+# ============================================================
+# 无线网卡优化（MT7925 / Wi-Fi 6）
+# 只写入通用的射频/AP 优化参数，不包含任何个人 SSID 或密码：
+#   5GHz 默认 channel=149 / htmode=HE80 / country=CN / ieee80211d=1
+#   AP 默认 dtim_period=2 / disassoc_low_ack=1
+# SSID/密码由用户在刷机后通过 LuCI 或 uci 设置
+# ============================================================
+WIFI_UC=package/network/config/wifi-scripts/files/lib/wifi/mac80211.uc
+if [ -f "$WIFI_UC" ]; then
+python3 - "$WIFI_UC" <<'PY'
+import sys
+
+path = sys.argv[1]
+src = open(path).read()
+
+if "channel = '149';" not in src:
+    anchor = "\t\tband_name = lc(band_name);\n"
+    insert = (anchor +
+              "\n\t\tif (band_name == '5g') {\n"
+              "\t\t\tchannel = '149';\n"
+              "\t\t\thtmode = 'HE80';\n"
+              "\t\t}\n")
+    if anchor not in src:
+        sys.exit("[wifi] mac80211.uc 中未找到 band_name 位置，无线优化注入失败")
+    src = src.replace(anchor, insert, 1)
+
+old_country = "set ${s}.country='${country || ''}'\n"
+new_country = ("set ${s}.country='${band_name == '5g' ? 'CN' : (country || '')}'\n"
+               "set ${s}.ieee80211d='1'\n")
+if "set ${s}.ieee80211d='1'" not in src:
+    if old_country not in src:
+        sys.exit("[wifi] mac80211.uc 中未找到 country 行，无线优化注入失败")
+    src = src.replace(old_country, new_country, 1)
+
+old_disabled = "set ${si}.disabled='${defaults ? 0 : 1}'\n"
+new_disabled = (old_disabled +
+                "set ${si}.dtim_period='2'\n"
+                "set ${si}.disassoc_low_ack='1'\n")
+if "set ${si}.dtim_period='2'" not in src:
+    if old_disabled not in src:
+        sys.exit("[wifi] mac80211.uc 中未找到 disabled 行，无线优化注入失败")
+    src = src.replace(old_disabled, new_disabled, 1)
+
+open(path, "w").write(src)
+PY
+    echo "[wifi] 已注入无线优化默认值：5GHz/149/HE80/CN + ieee80211d/dtim/disassoc_low_ack"
+else
+    echo "[wifi] 未找到 $WIFI_UC，跳过无线默认值注入"
+fi
+
 # 修改openwrt登陆地址,把下面的 192.168.10.1 修改成你想要的就可以了
 # sed -i 's/192.168.1.1/192.168.10.1/g' package/base-files/files/bin/config_generate
 

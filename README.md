@@ -41,6 +41,8 @@
 - 移除 OAF（`luci-app-oaf` / `appfilter` / `kmod-oaf`）、Socat（`luci-app-socat`）、Dockerman（`luci-app-dockerman`）
 - 保留 Docker 引擎（`docker` / `dockerd` / `containerd` / `docker-compose`），但不默认安装 Dockerman 面板
 - 默认代理插件选用 mihomo（Nikki：`mihomo-meta` + `nikki` + `luci-app-nikki` + 中文语言包），不启用 OpenClash
+- 性能优化：默认开启软件 flow offload，启动时将 CPU governor 设为 `performance`
+- 无线默认优化：MT7925 5GHz 默认信道 149 / HE80 / 国家 CN / `ieee80211d=1`，AP 默认 `dtim_period=2`、`disassoc_low_ack=1`（不保存个人 SSID/密码）
 - 5G 模组：全量收录 Quectel / Fibocom / Meig 驱动 + 拨号工具 + LuCI 面板 + 短信/AT 工具
 - 默认启用的 5G 组件（移远 Quectel 方案，美格默认关闭）
   - `luci-app-modem`（拨号 + AT + 信息面板）
@@ -59,18 +61,33 @@
 
 ## 无线网卡（MT7925）
 
-镜像已内置 MT7925 全套支持，插上即可识别：
+镜像已内置 MT7925 全套支持，并预置无线优化配置：
 
 - 驱动：`kmod-mt7925e`（PCIe）/ `kmod-mt7925u`（USB）+ `kmod-mt7925-common` + `kmod-mt7925-firmware`
 - 用户态：`hostapd-openssl`（AP）、`wpa-supplicant-openssl`（STA）、`wifi-scripts`、`iw`、`iwinfo`
 - 已开启 802.11be（WiFi 7）编译开关
+- 无线默认优化（`scripts/diy-part2.sh` 注入 `mac80211.uc`，不包含个人 SSID/密码）：
+  - `wifi-device`：5GHz 默认信道 149、`HE80`（Wi-Fi 6）、`country='CN'`、`ieee80211d='1'`
+  - `wifi-iface`：默认 `dtim_period='2'`、`disassoc_low_ack='1'`
+- **公开仓库不保存个人 WiFi 信息**：镜像默认不带 SSID/密码。刷机后进 LuCI「网络 → 无线」设置，
+  或 SSH 执行（把示例改成自己的值）：
 
-> **默认无线接口是停用的**：25.12 的 `wifi-scripts`（ucode 版）在 x86 上没有板级默认 SSID，
-> 生成的 `wifi-iface` 带 `disabled=1`。刷机后进 LuCI「网络 → 无线」，编辑并启用、设好 SSID/密码即可。
->
-> 也可以手动运行 workflow 时把「启用WiFi」选成 true：会改写
-> `package/network/config/wifi-scripts/files/lib/wifi/mac80211.uc` 让默认接口直接启用
-> （旧版改的是 `package/kernel/mac80211/.../mac80211.sh`，25.12 已无此文件，步骤已修正）。
+  ```sh
+  uci set wireless.default_radio0.ssid='你的SSID'
+  uci set wireless.default_radio0.encryption='sae-mixed'
+  uci set wireless.default_radio0.key='你的密码'
+  uci set wireless.default_radio0.ieee80211w='1'
+  uci -q del wireless.default_radio0.disabled
+  uci commit wireless
+  wifi reload
+  ```
+
+- 手动运行 workflow 时把「启用WiFi」选成 true 可直接启用默认无线接口（默认 SSID 为 `OpenWrt`，
+  未设置密码；建议刷入后立即设置 SSID 和 WPA2/WPA3 密码）
+- 性能优化：默认开启软件 flow offload（`/etc/uci-defaults/99-istoreos-tuning` 设置
+  `flow_offloading=1`、`flow_offloading_hw=0`），开机由 `/etc/rc.local` 把 CPU governor 设为 `performance`
+- **注意**：mt76 的 Tx-Power `3 dBm` 上报异常属于驱动统计字段问题（不影响实际发射功率），
+  修复补丁尚未合并进默认构建，后续单独验证后再加
 
 ## 25.12 打包格式变更（apk）
 

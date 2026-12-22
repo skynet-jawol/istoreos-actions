@@ -1,0 +1,8 @@
+#!/bin/sh
+# Lock all CPU frequency policies to the performance governor at boot.
+
+for p in /sys/devices/system/cpu/cpufreq/policy*; do
+	[ -w "$p/scaling_governor" ] && echo performance > "$p/scaling_governor"
+done
+
+exit 0
