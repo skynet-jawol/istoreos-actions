@@ -12,9 +12,8 @@
 
 # ============================================================
 # 25.12 适配：关掉「全选内核模块」
-# 内核 6.6 → 6.12 后，package/community 里这些 out-of-tree 驱动全是 6.6 时代代码
-# （qmi_wwan_q 用了已被移除的 strlcpy/ndo_do_ioctl，pcie_mhi/sprd_pcie 依赖旧 MHI 接口），
-# 只要 CONFIG_ALL_KMODS=y 就会被强制编译并拖垮整个构建。
+# 内核 6.6 → 6.12 后，package/community 里有些 out-of-tree 驱动仍是 6.6 时代代码
+# （pcie_mhi/sprd_pcie 依赖旧 MHI 接口等），只要 CONFIG_ALL_KMODS=y 就会被强制编译并拖垮整个构建。
 # 关掉之后：只有 .config 里真正选中的包/模块参与编译，5G 驱动源码仍全量收录在仓库里备用。
 # ============================================================
 if grep -q '^CONFIG_ALL_KMODS=y' .config 2>/dev/null; then
@@ -230,6 +229,8 @@ kiddin9_cp luci-app-rtbwmon
 # svn export https://github.com/immortalwrt/luci/trunk/applications/luci-app-gowebdav
 
 # 科学上网和代理应用
+# 默认方案已改为 mihomo（Nikki），包选择在 x86-25.12/.config：luci-app-nikki / nikki / mihomo-meta
+# 以下 SSR / Passwall / OpenClash 均保持默认关闭
 #SSR
 # svn export https://github.com/fw876/helloworld/trunk helloworld
 # svn export https://github.com/kiddin9/openwrt-packages/trunk/luci-app-ssr-plus
@@ -365,6 +366,7 @@ if [ -f quectel_cm_5G/Makefile ]; then
 fi
 
 # 3) 美格 qmi_wwan_m 驱动适配内核 6.12（补丁见 patches/meig-qmi-wwan-6.12.patch）
+#    默认已关闭美格方案，源码与补丁保留备用；启用时无需再改脚本
 #    修的是：缺原型 -Wmissing-prototypes、usb_cdc_wdm_register 新增 wwan_port_type 参数、
 #    注释里嵌套 /*、dev_addr 自 6.8 起只读（改用 dev_addr_mod）
 if ! patch -p1 -d meig_QMI_WWAN --forward \
@@ -372,7 +374,17 @@ if ! patch -p1 -d meig_QMI_WWAN --forward \
     echo "[5G] qmi_wwan_m 的 6.12 补丁打不上（上游源码变了？），终止构建以免编出坏驱动"
     exit 1
 fi
-echo "[5G] 已给 qmi_wwan_m 打上 6.12 适配补丁"
+echo "[5G] 已给 qmi_wwan_m 打上 6.12 适配补丁（默认不编入镜像）"
+
+# 4) 移远 qmi_wwan_q 驱动适配内核 6.12（补丁见 patches/quectel-qmi-wwan-6.12.patch）
+#    修的是：strlcpy → strscpy、ndo_do_ioctl → ndo_siocdevprivate、
+#    qma_setting_store 加 static 避免 -Werror=missing-prototypes
+if ! patch -p1 -d quectel_QMI_WWAN --forward \
+        < "$GITHUB_WORKSPACE/patches/quectel-qmi-wwan-6.12.patch"; then
+    echo "[5G] qmi_wwan_q 的 6.12 补丁打不上（上游源码变了？），终止构建以免编出坏驱动"
+    exit 1
+fi
+echo "[5G] 已给 qmi_wwan_q 打上 6.12 适配补丁"
 
 # 本地覆盖层（必须在原包拷贝之后执行，否则会被覆盖回去）
 if [ -d ../../MyConfig/configs/istoreos/general/applications/luci-app-sms-tool ]; then
@@ -549,7 +561,6 @@ echo "
 # 其他
 echo "
 # CONFIG_PACKAGE_luci-app-pushbot=y
-CONFIG_PACKAGE_luci-app-socat=y
 # CONFIG_PACKAGE_luci-app-unblockneteasemusic=y
 # CONFIG_PACKAGE_luci-app-uugamebooster=y
 # CONFIG_PACKAGE_luci-app-xlnetacc=y
@@ -569,23 +580,20 @@ CONFIG_PACKAGE_ath10k-firmware-qca988x=y
 CONFIG_PACKAGE_ath10k-firmware-qca9984=y
 " >> .config
 
-#5G相关（全量包已收录，这里只默认启用主流方案：quectel QMI 拨号 + 短信 + AT/信息面板）
+#5G相关（全量包已收录，默认启用移远 Quectel 方案：qmi_wwan_q + quectel-cm + 短信 + AT/信息面板）
+#美格 qmi_wwan_m 默认关闭（源码和补丁保留，需要时把对应行改成 =y 即可）
 #需要其它方案时，把对应行的注释去掉即可（包名务必和 <包目录>/Makefile 里的 PKG_NAME 一致）
 echo "
 # ---------------- 驱动 ----------------
-# 25.12 是内核 6.12，下面这些 out-of-tree 驱动都还是 6.6 时代代码，编译必挂：
-#   qmi_wwan_q 用了 6.8 起移除的 strlcpy、6.9 起移除的 ndo_do_ioctl
-#   pcie_mhi / sprd_pcie 依赖旧 MHI 接口
-# QMI 驱动：树内 qmi_wwan（通用，正常加载）+ 美格厂商 qmi_wwan_m（备用）
-#   qmi_wwan_m 里有美格 SRM815 的 workaround（qmi_wwan_m.c:384 强制 RawIP、拉 DTR；
-#   :948 按 5 接口识别 NDIS 口）。两套驱动都认 0x2dee/0x4d22，同时加载谁先注册谁绑定。
-#   以前用 files/etc/modprobe.d/meig-qmi.conf 屏蔽树内 qmi_wwan，让美格稳定走厂商驱动；
-#   现在换成宇阁 MBIM 模组，屏蔽会连累移远等其它 QMI 模组，已去掉。
-#   重新用美格时，在设备上写一行 `blacklist qmi_wwan` 到 /etc/modprobe.d/meig-qmi.conf 即可
-CONFIG_PACKAGE_kmod-usb-net-qmi-wwan=y
-CONFIG_PACKAGE_kmod-qmi_wwan_m=y
+# 25.12 是内核 6.12：
+#   移远 qmi_wwan_q 已由上方第 4 步补丁适配 6.12，默认启用
+#   pcie_mhi / sprd_pcie 依赖旧 MHI 接口，仍无法编译
+# 默认只启用移远厂商 QMI 驱动；树内 qmi_wwan 与美格 qmi_wwan_m 都关闭，
+# 避免多个驱动同时匹配 Quectel 的 VID/PID 抢绑定
+CONFIG_PACKAGE_kmod-qmi_wwan_q=y
+# CONFIG_PACKAGE_kmod-usb-net-qmi-wwan is not set
+# CONFIG_PACKAGE_kmod-qmi_wwan_m is not set
 # --- 以下等上游适配 6.12 后再逐个打开 ---
-# CONFIG_PACKAGE_kmod-qmi_wwan_q=y
 # CONFIG_PACKAGE_kmod-qmi_wwan_f=y
 # CONFIG_PACKAGE_kmod-gobinet=y
 # CONFIG_PACKAGE_kmod-sprd_pcie=y
@@ -593,8 +601,7 @@ CONFIG_PACKAGE_kmod-qmi_wwan_m=y
 # CONFIG_PACKAGE_kmod-pcie_mhi_fb=y
 
 # ---------------- 拨号工具 ----------------
-# quectel-cm 是 luci-app-modem 唯一真正会执行的拨号器（init 脚本里硬编码 quectel-CM），
-# 也兼容美格等标准 QMI 模组，所以必须保留
+# quectel-cm 是移远 QMI 拨号器，也是 luci-app-modem 唯一真正会执行的拨号器（init 脚本里硬编码 quectel-CM）
 CONFIG_PACKAGE_quectel-cm=y
 # 美格 meig-cm：面板里有选项、源码也能编过，但上游 init 脚本没有 meig-cm 的分支
 # （qmi() 里只有 quectel-CM / mmcli / 空 / 其它→quectel_cm），选了也仍然跑 quectel-CM，

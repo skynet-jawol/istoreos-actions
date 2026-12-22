@@ -38,19 +38,22 @@
 
 - 移除 ddnsto
 - 移除 bootstrap 主题
+- 移除 OAF（`luci-app-oaf` / `appfilter` / `kmod-oaf`）、Socat（`luci-app-socat`）、Dockerman（`luci-app-dockerman`）
+- 保留 Docker 引擎（`docker` / `dockerd` / `containerd` / `docker-compose`），但不默认安装 Dockerman 面板
+- 默认代理插件选用 mihomo（Nikki：`mihomo-meta` + `nikki` + `luci-app-nikki` + 中文语言包），不启用 OpenClash
 - 5G 模组：全量收录 Quectel / Fibocom / Meig 驱动 + 拨号工具 + LuCI 面板 + 短信/AT 工具
-- 默认启用的 5G 组件
+- 默认启用的 5G 组件（移远 Quectel 方案，美格默认关闭）
   - `luci-app-modem`（拨号 + AT + 信息面板）
-  - `kmod-usb-net-qmi-wwan` + `kmod-qmi_wwan_m` + `quectel-cm`（QMI 拨号）
+  - `kmod-qmi_wwan_q` + `quectel-cm`（移远厂商 QMI 驱动 + 拨号）
   - `cdc_mbim` + `umbim`（MBIM 拨号，用 OpenWrt 自带的 `mbim` 协议）
   - `sms-tool` + `luci-app-sms-tool`（短信收发）
   - `ndisc6`（模组 IPv6）
   - `qmi-utils`（qmicli）+ `mbim-utils`（mbimcli）：没有 AT 口的模组靠它们查 SIM / 注册 / 信号
 - 默认启用的常用插件
-  - Onliner、RAMFree、Eqos、Poweroff、FileAssistant、NetData、rtbwmon、Socat
+  - Eqos、Poweroff、FileAssistant、Nikki（mihomo 透明代理）
 - 已收录但默认关闭（改 `scripts/diy-part2.sh` 里的配置块即可打开）
   - ADGuardHome、OpenClash、解锁网易云音乐、UU 游戏加速器、Guest WiFi
-  - Fibocom / Meig 驱动与拨号器、PCIe/MHI 面板、HyperModem、luci-app-cpe、sendat
+  - 美格 `kmod-qmi_wwan_m`、Fibocom / Meig 驱动与拨号器、PCIe/MHI 面板、HyperModem、luci-app-cpe、sendat
 
 
 
@@ -98,37 +101,38 @@
 - **查 SIM / 信号**：`qmicli -p -d /dev/cdc-wdm0 --device-open-mbim --uim-get-card-status`
   （QMI-over-MBIM），或 `mbimcli -p -d /dev/cdc-wdm0 --query-subscriber-ready-status`
 
-## 美格（MeiG）模组
+## 移远（Quectel）模组
 
-默认装两套 QMI 驱动，覆盖美格常见型号：
+默认启用移远厂商 QMI 方案：
+
+- 驱动：`kmod-qmi_wwan_q`（`quectel_QMI_WWAN`），已由仓库补丁适配内核 6.12：
+  `patches/quectel-qmi-wwan-6.12.patch`（`strlcpy` → `strscpy`、旧 `.ndo_do_ioctl` 改用
+  `.ndo_siocdevprivate`、`qma_setting_store` 改 static 避免 `-Wmissing-prototypes`）
+- 拨号：`quectel-cm`（面板 `luci-app-modem` 默认调用 `quectel-CM`）
+- 树内通用 `kmod-usb-net-qmi-wwan` 与美格 `kmod-qmi_wwan_m` 默认关闭，避免同 VID/PID 驱动抢占绑定
+- 若模组 PID 不在 `qmi_wwan_q` 源码 `products[]` 静态表里，需要为其追加 ID 或动态绑定后才能自动接管
+
+## 美格（MeiG）模组（默认关闭）
+
+默认不安装 `kmod-qmi_wwan_m` 与树内 `kmod-usb-net-qmi-wwan`。要重新使用美格 SRM815 等模组时：
+
+1. 在 `scripts/diy-part2.sh` 的 5G 配置块把 `# CONFIG_PACKAGE_kmod-qmi_wwan_m is not set` 改为
+   `CONFIG_PACKAGE_kmod-qmi_wwan_m=y`，并关闭 `CONFIG_PACKAGE_kmod-qmi_wwan_q`，避免同 VID/PID 抢绑定；
+2. 如需树内通用驱动备选，再把 `# CONFIG_PACKAGE_kmod-usb-net-qmi-wwan is not set` 改成 `=y`，
+   并在设备上执行 `echo 'blacklist qmi_wwan' > /etc/modprobe.d/meig-qmi.conf && reboot`，让厂商驱动优先接管；
+3. 驱动源码与 6.12 补丁（`patches/meig-qmi-wwan-6.12.patch`，修原型、`usb_cdc_wdm_register` 新参数、
+   `dev_addr` 只读、注释嵌套）都保留，构建时自动打补丁，打不上会终止构建。
 
 | 驱动 | 覆盖 | 说明 |
 |---|---|---|
-| `kmod-usb-net-qmi-wwan`（树内，通用） | `0x2dee/0x4d22` 及其它厂商 QMI 模组 | 正常加载 |
-| `kmod-qmi_wwan_m`（美格厂商） | `0x2dee/0x4d22`（SRM815 / SRM825L）+ `0x05c6/0xf601`（SLM750 / SLM730） | 含 SRM815 的 workaround：强制 RawIP、CDC DTR 激活数据口、NDIS 口识别 |
-
-> 两套驱动都匹配 `0x2dee/0x4d22`，同时加载谁先注册谁绑定。以前镜像会屏蔽树内 `qmi_wwan`，
-> 让美格稳定走厂商驱动；换成宇阁模组后这个屏蔽已去掉，免得影响移远等其它 QMI 模组。
-> 重新用美格 SRM815 时，在设备上执行：
->
-> ```sh
-> echo 'blacklist qmi_wwan' > /etc/modprobe.d/meig-qmi.conf && reboot
-> ```
-
-- **驱动补丁**：厂商驱动是 6.6 时代代码，仓库里带了一份 6.12 适配补丁
-  （`patches/meig-qmi-wwan-6.12.patch`：补原型、`usb_cdc_wdm_register` 新参数、`dev_addr` 只读、注释嵌套），
-  构建时自动打上，打不上会直接终止构建
-- **拨号**：面板里用 `quectel-CM`（`luci-app-modem` 的 init 脚本硬编码这个二进制），填 APN 即可；它对标准 QMI 模组通用
-- **`meig-cm` 选项暂不可用**：面板 `dial_config.lua` 会列出它，但 init 脚本的 `qmi()` 只有 `quectel-CM` / `mmcli` / 空分支，
-  选 `meig-cm` 仍然执行 `quectel-CM`（上游 bug），所以默认没编进镜像
-- **ECM/RNDIS 模式**（展锐平台的 `4d50~4d59`、海思 `4d20`）：不需要拨号器，
-  `kmod-usb-net-cdc-ether` / `kmod-usb-net-rndis` 会随 `luci-app-modem` 依赖自动装上
+| `kmod-qmi_wwan_m`（美格厂商，默认关闭） | `0x2dee/0x4d22`（SRM815 / SRM825L）+ `0x05c6/0xf601`（SLM750 / SLM730） | 含 SRM815 的 workaround：强制 RawIP、CDC DTR 激活数据口、NDIS 口识别 |
+| `kmod-usb-net-qmi-wwan`（树内通用，默认关闭） | `0x2dee/0x4d22` 及其它厂商 QMI 模组 | 被美格厂商驱动抢占绑定时可加 blacklist 屏蔽 |
 
 ## 已知限制（25.12 线）
 
-1. **5G 厂商驱动在 6.12 上编不过**：`qmi_wwan_q` 用了内核 6.8 才移除的 `strlcpy`、6.9 移除的 `ndo_do_ioctl`，
-   `pcie_mhi` / `sprd_pcie` 依赖旧 MHI 接口。源码全量收录在 `package/community/`，但 `.config` 默认改用树内
-   `kmod-usb-net-qmi-wwan`：拨号、短信、AT 正常，仅少了厂商的多 PDN/QMAP 特性。等上游适配 6.12 可逐个打开。
+1. **部分 5G 厂商驱动在 6.12 上仍编不过**：`pcie_mhi` / `sprd_pcie` 依赖旧 MHI 接口，默认关闭；
+   `qmi_wwan_q` 与 `qmi_wwan_m` 已由仓库补丁适配 6.12（默认启用移远 `qmi_wwan_q`）。源码全量收录在
+   `package/community/`，其余驱动等上游适配 6.12 后再逐个打开。
 2. **`CONFIG_ALL_KMODS` 已关闭**：否则上面那些驱动会被强制编译并拖垮构建。镜像只带 `.config` 选中的模块，
    其余 kmod 走 iStoreOS 官方源按需安装。
 3. **Intel 核显 SR-IOV 已关闭**：`i915-sriov-dkms`（外部构建整颗 i915 驱动）在 25.12 上静默失败，

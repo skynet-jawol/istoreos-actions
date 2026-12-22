@@ -20,4 +20,4 @@ iStoreOS 官方目前**只在 `fw0.koolcenter.com` 发布了 24.10 的 `config.b
 
 `feeds.conf` 用 `src-include defaults feeds.conf.default` 引入分支自带的默认源，
 所以默认源会自动跟随 `istoreos-25.12`（packages/luci/routing/telephony/video/store/third），
-另外 6 个额外源（istore-packages、nas-packages、openwrt-apps 等）是分支无关的 `main`/`master`，保持不变。
+另外 6 个额外源（istore-packages、nas-packages、openwrt-apps、nikki 等）是分支无关的 `main`/`master`，保持不变。

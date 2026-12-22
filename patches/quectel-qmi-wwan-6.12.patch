@@ -1,0 +1,42 @@
+Quectel qmi_wwan_q: adapt to Linux 6.12
+
+- strlcpy() was removed in Linux 6.8; use strscpy().
+- net_device_ops.ndo_do_ioctl was replaced by ndo_siocdevprivate in
+  Linux 5.15; only register the matching callback.
+- qma_setting_store() is file-local; mark it static so
+  -Werror=missing-prototypes does not fail the build.
+
+--- a/src/qmi_wwan_q.c
++++ b/src/qmi_wwan_q.c
+@@ -1421,7 +1421,7 @@
+ } BRMAC_SETTING;
+ #endif
+ 
+-int qma_setting_store(struct device *dev, QMAP_SETTING *qmap_settings, size_t size) {
++static int qma_setting_store(struct device *dev, QMAP_SETTING *qmap_settings, size_t size) {
+ 	struct net_device *netdev = to_net_dev(dev);
+ 	struct usbnet * usbnetdev = netdev_priv( netdev );
+ 	struct qmi_wwan_state *info = (void *)&usbnetdev->data;
+@@ -1938,9 +1938,10 @@
+ 	.ndo_set_mac_address	= qmi_wwan_mac_addr,
+ 	.ndo_validate_addr	= eth_validate_addr,
+ #if defined(QUECTEL_WWAN_QMAP)// && defined(CONFIG_ANDROID)
+-	.ndo_do_ioctl = qmap_ndo_do_ioctl,
+ #ifdef use_ndo_siocdevprivate
+ 	.ndo_siocdevprivate = qmap_ndo_siocdevprivate,
++#else
++	.ndo_do_ioctl = qmap_ndo_do_ioctl,
+ #endif
+ #endif
+ };
+@@ -1949,8 +1950,8 @@
+ {
+ 	/* Inherit standard device info */
+ 	usbnet_get_drvinfo(net, info);
+-	strlcpy(info->driver, driver_name, sizeof(info->driver));
+-	strlcpy(info->version, VERSION_NUMBER, sizeof(info->version));
++	strscpy(info->driver, driver_name, sizeof(info->driver));
++	strscpy(info->version, VERSION_NUMBER, sizeof(info->version));
+ }
+ 
+ static struct ethtool_ops ql_net_ethtool_ops;
