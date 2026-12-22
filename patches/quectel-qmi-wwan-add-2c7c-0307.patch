@@ -1,0 +1,17 @@
+Quectel qmi_wwan_q: add USB ID 2c7c:0307
+
+Quectel EM06-E / EM12-G (MSFT firmware) use USB ID 2c7c:0307 with the
+QMI function on interface 4, same MDM9x40 RawIP configuration as the
+existing 0x0306 / 0x0512 entries. Add it to the static ID table so the
+driver binds automatically instead of requiring a dynamic ID.
+
+--- a/src/qmi_wwan_q.c
++++ b/src/qmi_wwan_q.c
+@@ -2464,6 +2464,7 @@
+ 	{ QMI_FIXED_RAWIP_INTF(0x2C7C, 0x0195, 4, mdm9x07) },  /* Quectel EG95 */
+ 	{ QMI_FIXED_RAWIP_INTF(0x2C7C, 0x0700, 3, mdm9x07) },  /* Quectel BG95 (at+qcfgext="usbnet","rmnet") */
+ 	{ QMI_FIXED_RAWIP_INTF(0x2C7C, 0x0306, 4, mdm9x40) },  /* Quectel EG06/EP06/EM06 */
++	{ QMI_FIXED_RAWIP_INTF(0x2C7C, 0x0307, 4, mdm9x40) },  /* Quectel EM06-E / EM12-G (MSFT) */
+ 	{ QMI_FIXED_RAWIP_INTF(0x2C7C, 0x030B, 4, mdm9x40) },  /* Quectel EG065k/EG060K */
+ 	{ QMI_FIXED_RAWIP_INTF(0x2C7C, 0x0512, 4, mdm9x40) },  /* Quectel EG12/EP12/EM12/EG16/EG18 */
+ 	{ QMI_FIXED_RAWIP_INTF(0x2C7C, 0x0296, 4, mdm9x07) },  /* Quectel BG96 */

@@ -386,6 +386,15 @@ if ! patch -p1 -d quectel_QMI_WWAN --forward \
 fi
 echo "[5G] 已给 qmi_wwan_q 打上 6.12 适配补丁"
 
+# 5) 移远 EM06-E / EM12-G（MSFT 固件）USB ID 2c7c:0307
+#    加入 qmi_wwan_q 静态 ID 表（接口 4，mdm9x40 RawIP 配置），让驱动自动绑定
+if ! patch -p1 -d quectel_QMI_WWAN --forward \
+        < "$GITHUB_WORKSPACE/patches/quectel-qmi-wwan-add-2c7c-0307.patch"; then
+    echo "[5G] qmi_wwan_q 的 2c7c:0307 ID 补丁打不上（上游源码变了？），终止构建以免编出坏驱动"
+    exit 1
+fi
+echo "[5G] 已把 2c7c:0307 加入 qmi_wwan_q 静态 ID 表"
+
 # 本地覆盖层（必须在原包拷贝之后执行，否则会被覆盖回去）
 if [ -d ../../MyConfig/configs/istoreos/general/applications/luci-app-sms-tool ]; then
     cp -rf ../../MyConfig/configs/istoreos/general/applications/luci-app-sms-tool/* luci-app-sms-tool

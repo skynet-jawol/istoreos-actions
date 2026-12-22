@@ -110,7 +110,10 @@
   `.ndo_siocdevprivate`、`qma_setting_store` 改 static 避免 `-Wmissing-prototypes`）
 - 拨号：`quectel-cm`（面板 `luci-app-modem` 默认调用 `quectel-CM`）
 - 树内通用 `kmod-usb-net-qmi-wwan` 与美格 `kmod-qmi_wwan_m` 默认关闭，避免同 VID/PID 驱动抢占绑定
-- 若模组 PID 不在 `qmi_wwan_q` 源码 `products[]` 静态表里，需要为其追加 ID 或动态绑定后才能自动接管
+- 静态 ID 表已补充 `2c7c:0307`（EM06-E / EM12-G，接口 4，mdm9x40 RawIP，补丁
+  `patches/quectel-qmi-wwan-add-2c7c-0307.patch`）。若模组仍处于 Windows MSFT 组合且只暴露 AT 口，
+  需要先用 AT 命令切到含 QMI 接口的正常 USB 组合，驱动才能绑定
+- 若其它模组 PID 不在 `qmi_wwan_q` 源码 `products[]` 静态表里，需要为其追加 ID 或动态绑定后才能自动接管
 
 ## 美格（MeiG）模组（默认关闭）
 
